@@ -1,4 +1,4 @@
-import {exec} from 'child_process';
+import {spawn, ChildProcess} from 'child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {LifecycleLogger} from "./logger";
@@ -8,7 +8,7 @@ import {PYTHON_EXECUTABLE_CANDIDATES} from "../app-paths";
 import {getBaseDataFolder, FREEMOCAP_BASE_FOLDER_ENV_VAR} from "../base-folder";
 
 const treeKillAsync = promisify(treeKill);
-let pythonProcess: ReturnType<typeof exec> | null = null;
+let pythonProcess: ChildProcess | null = null;
 
 const PORT_SENTINEL = "FREEMOCAP_PORT";
 const DEFAULT_PORT = 53117;
@@ -52,13 +52,12 @@ export class PythonServer {
             this.currentExecutablePath = executablePath;
             this.discoveredPort = null;
             console.log(`Launching Python server from: ${executablePath}`);
-            pythonProcess = exec(`"${executablePath}"`, {
+            pythonProcess = spawn(executablePath, [], {
                 env: {
                     ...process.env,
                     // Tell the Python server which data folder to use (see base-folder.ts).
                     [FREEMOCAP_BASE_FOLDER_ENV_VAR]: getBaseDataFolder(),
                 },
-                maxBuffer: 1024 * 1024 * 100 // 100MB buffer
             });
 
             pythonProcess.on('exit', (code) => {
@@ -97,7 +96,7 @@ export class PythonServer {
     /**
      * Read stdout line-by-line until we find the port sentinel or time out.
      */
-    private static waitForPort(proc: ReturnType<typeof exec>): Promise<number> {
+    private static waitForPort(proc: ChildProcess): Promise<number> {
         return new Promise((resolve, reject) => {
             const timeout = setTimeout(() => {
                 reject(new Error(

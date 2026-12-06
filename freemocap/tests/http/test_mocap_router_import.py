@@ -117,6 +117,26 @@ class TestImportVideos:
         # output, or logs scaffolding for a bare import.
         assert sorted(p.name for p in recording_path.iterdir()) == ["synchronized_videos"]
 
+    def test_import_rejects_existing_recording_with_videos(self, tmp_path, client):
+        source_dir = tmp_path / "source"
+        source_dir.mkdir()
+        video_a = _make_video_file(source_dir, "cam0.mp4")
+        payload = {
+            "videoPaths": [str(video_a)],
+            "recordingName": "dup_import",
+            "baseDirectory": str(tmp_path / "recordings"),
+        }
+
+        first = client.post("/mocap/recording/import", json=payload)
+        assert first.status_code == 200
+        copied = Path(first.json()["recording_path"]) / "synchronized_videos" / "cam0.mp4"
+        original_bytes = copied.read_bytes()
+
+        second = client.post("/mocap/recording/import", json=payload)
+
+        assert second.status_code == 409
+        assert copied.read_bytes() == original_bytes
+
     def test_import_auto_generates_recording_name_when_omitted(self, tmp_path, client):
         source_dir = tmp_path / "source"
         source_dir.mkdir()

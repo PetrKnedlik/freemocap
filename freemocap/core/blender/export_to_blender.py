@@ -127,12 +127,13 @@ def export_to_blender(
     blender_process = run_subprocess(command_list=command_list)
 
     stdout, _ = blender_process.communicate()
-    if stdout:
-        for line in stdout.decode().splitlines():
-            logging.debug(line)
-
+    output = stdout.decode(errors="replace") if stdout else ""
     if blender_process.returncode != 0:
-        logging.error(f"Blender subprocess exited with non-zero return code: {blender_process.returncode}")
+        logger.error(output)
+        raise RuntimeError(f"Blender subprocess exited with non-zero return code: {blender_process.returncode}")
+    for line in output.splitlines():
+        logger.debug(line)
+
     if not Path(blend_file_path).is_file():
         raise RuntimeError(f"Blender output file not found at: {blend_file_path}")
     elif Path(blend_file_path).stat().st_size == 0:

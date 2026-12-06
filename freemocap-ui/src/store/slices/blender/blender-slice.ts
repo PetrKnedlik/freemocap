@@ -12,6 +12,7 @@ export interface BlenderState {
     autoOpenBlendFileBeforeExportDisabled: boolean | null;
     isExporting: boolean;
     isDetecting: boolean;
+    hasDetected: boolean;
     isOpening: boolean;
     lastBlendFilePath: string | null;
     error: string | null;
@@ -33,6 +34,7 @@ const initialState: BlenderState = {
     autoOpenBlendFileBeforeExportDisabled: null,
     isExporting: false,
     isDetecting: false,
+    hasDetected: false,
     isOpening: false,
     lastBlendFilePath: null,
     error: null,
@@ -74,10 +76,12 @@ export const blenderSlice = createSlice({
             })
             .addCase(detectBlender.fulfilled, (state, action) => {
                 state.isDetecting = false;
+                state.hasDetected = true;
                 state.detectedBlenderExePath = action.payload.blenderExePath ?? null;
             })
             .addCase(detectBlender.rejected, (state, action) => {
                 state.isDetecting = false;
+                state.hasDetected = true;
                 state.error = action.payload || 'Failed to detect Blender';
             });
 

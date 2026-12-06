@@ -1,5 +1,5 @@
 import {app, BrowserWindow} from 'electron';
-import {exec} from 'child_process';
+import {ChildProcess} from 'child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -21,7 +21,7 @@ export class LifecycleLogger {
         console.log(`[Window Manager] Created window ID: ${win.id}`);
     }
 
-    static logPythonProcess(pythonProcess: ReturnType<typeof exec>) {
+    static logPythonProcess(pythonProcess: ChildProcess) {
         console.log(`[Python Server] Started process PID: ${pythonProcess.pid}`);
         this.openPythonLogFile();
     }
