@@ -437,6 +437,9 @@ class VideoNode(SourceNode):
 
                     pbar.update(1)
 
+            if not success and frame_number != frame_count:
+                raise RuntimeError(f"Video {video_path.stem} decoded {frame_number} frames but header reports {frame_count}")
+
             logger.info(
                 f"VideoNode for {video_path.stem} finished reading {frame_number} frames"
             )

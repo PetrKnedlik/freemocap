@@ -374,13 +374,18 @@ class WebsocketServer:
                             try:
                                 data = json.loads(text_content)
 
+                                if not isinstance(data, dict):
+                                    logger.warning(f"Ignoring malformed client message: expected object, got {type(data).__name__}")
+                                    continue
+
                                 # Route settings messages to the settings protocol
                                 data_message_type = data.get("message_type", "")
 
                                 if "frameNumber" in data:
                                     # Existing frame acknowledgment handling
-                                    self.last_received_frontend_confirmation = data["frameNumber"]
+                                    frame_number = int(data["frameNumber"])
                                     raw_sizes = data.get("displayImageSizes", None)
+                                    display_sizes = None
                                     if raw_sizes is not None:
                                         parsed = {
                                             cam_id: {k: float(v) for k, v in dims.items()}
@@ -389,18 +394,19 @@ class WebsocketServer:
                                         # Drop any entries where the display container hasn't
                                         # been laid out yet (zero width or height would make
                                         # cv2.resize fail with an assertion error).
-                                        self._display_image_sizes = {
+                                        display_sizes = {
                                             cam_id: dims
                                             for cam_id, dims in parsed.items()
                                             if dims.get("width", 0) > 0 and dims.get("height", 0) > 0
                                         } or None
-                                    else:
-                                        self._display_image_sizes = None
+                                    self.last_received_frontend_confirmation = frame_number
+                                    self._display_image_sizes = display_sizes
                                 else:
                                     logger.debug(f"Received unhandled JSON message: {list(data.keys())}")
 
-                            except json.JSONDecodeError as e:
-                                raise ValueError(f"Failed to decode JSON message: {e}") from e
+                            except (ValueError, TypeError, AttributeError, KeyError) as e:
+                                logger.warning(f"Ignoring malformed client message: {e.__class__.__name__}: {e}")
+                                continue
                         else:
                             if text_content.startswith("ping"):
                                 async with self._send_lock:

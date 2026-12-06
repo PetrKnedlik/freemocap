@@ -654,12 +654,26 @@ class RealtimeAggregatorNode(AggregatorNode):
                             f"Calibration path: {calibration.calibration_path}"
                         )
 
-                    # One Euro filter: smooth raw keypoints and gap-fill brief occlusions
                     if raw_keypoints:
+                        gated_keypoints = raw_keypoints
+                        held_names: frozenset[str] = frozenset()
+                        # Velocity gate: reject teleportation spikes
+                        if aggregator_config.filter_enabled:
+                            t0 = time.perf_counter() if timer is not None else 0.0
+                            gate_result: GateResult = point_gate.gate(
+                                t=frame_time,
+                                points=raw_keypoints,
+                            )
+                            gated_keypoints = gate_result.positions
+                            held_names = gate_result.held_names
+                            if timer is not None:
+                                timer.record("velocity_gate", (time.perf_counter() - t0) * 1e3)
+
+                        # One Euro filter: smooth raw keypoints and gap-fill brief occlusions
                         t0 = time.perf_counter() if timer is not None else 0.0
                         filter_result = keypoint_filter.filter(
                             t=frame_time,
-                            raw_keypoints=raw_keypoints,
+                            raw_keypoints=gated_keypoints,
                         )
                         filtered_keypoints = filter_result.positions
                         # Real measurements only: gap-filled (extrapolated)
@@ -667,24 +681,10 @@ class RealtimeAggregatorNode(AggregatorNode):
                         measured_keypoints = {
                             name: pos
                             for name, pos in filter_result.positions.items()
-                            if name not in filter_result.predicted_names
+                            if name not in filter_result.predicted_names and name not in held_names
                         }
                         if timer is not None:
                             timer.record("keypoint_filter", (time.perf_counter() - t0) * 1e3)
-
-                    # Velocity gate: reject teleportation spikes
-                    if aggregator_config.filter_enabled:
-                        if raw_keypoints:
-                            t0 = time.perf_counter() if timer is not None else 0.0
-                            gate_result: GateResult = point_gate.gate(
-                                t=frame_time,
-                                points=raw_keypoints,
-                            )
-                            for point_name, coords in gate_result.positions.items():
-                                if not np.any(np.isnan(coords)):
-                                    filtered_keypoints[point_name] = coords
-                            if timer is not None:
-                                timer.record("velocity_gate", (time.perf_counter() - t0) * 1e3)
 
                     # ---- Rigid-body skeleton correction ----
                     if (

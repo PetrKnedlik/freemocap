@@ -337,6 +337,11 @@ async def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
     # `output`, and `logs`, which an imported recording (nothing but videos) doesn't need yet.
     recording_path = base_directory / recording_name
     synchronized_videos_dir = recording_path / "synchronized_videos"
+    if synchronized_videos_dir.is_dir() and any(synchronized_videos_dir.iterdir()):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Recording '{recording_name}' already has videos in {synchronized_videos_dir}; choose a different recording name",
+        )
     synchronized_videos_dir.mkdir(parents=True, exist_ok=True)
 
     try:

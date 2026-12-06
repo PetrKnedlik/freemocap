@@ -95,6 +95,6 @@ def shutdown_telemetry() -> None:
 
 def track_event(event_type: str, payload: dict[str, object] | None = None) -> None:
     """Track a skellypings telemetry event. No-op if telemetry is disabled."""
-    if _client is not None:
+    if _client is not None and read_telemetry_enabled():
         logger.info("Skellypings tracking event: type=%s, payload=%s", event_type, payload)
         _client.track(event_type=event_type, payload=payload)
