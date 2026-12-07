@@ -14,7 +14,15 @@ import {
   BLENDER_MODEL_FORMATS,
   ARMATURE_REST_POSES,
   BlenderModelFormat,
+  BlenderExportConfig,
 } from "@/store/slices/mocap";
+import ValueSelector from "@/components/ui-components/ValueSelector";
+
+const FINGER_OPTIONS: { value: BlenderExportConfig["fingers"]; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "three", label: "Thumb+index+middle" },
+  { value: "none", label: "None" },
+];
 
 interface MOCAPBlenderSettingsProps {
   open: boolean;
@@ -30,7 +38,7 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
   const dispatch = useAppDispatch();
   const blenderExportConfig = useAppSelector(selectMocapBlenderExportConfig);
 
-  const { mocapRecordingPath, detectorType } = useMocap();
+  const { mocapRecordingPath } = useMocap();
   const { api, isElectron } = useElectronIPC();
   const {
     effectiveBlenderExePath,
@@ -90,12 +98,7 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
     }
   };
 
-  // The freemocap_blender_addon only understands MediaPipe output so far -
-  // an rtmpose recording's Blender export is turned off client-side to match.
-  const blenderSupported = detectorType === "mediapipe";
-
   const canExport =
-    blenderSupported &&
     !!mocapRecordingPath &&
     !!effectiveBlenderExePath &&
     !isExporting;
@@ -186,26 +189,17 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
               : "Click to browse for blender.exe"}
         </p>
 
-        {!blenderSupported && (
-          <p className="text sm text-gray p-1">
-            Blender export only supports MediaPipe output right now - switch the detector
-            to MediaPipe to enable it.
-          </p>
-        )}
-
         {/* Toggles */}
         <ToggleComponent
           text="Export to Blender after mocap processing"
-          isToggled={exportToBlenderEnabled && blenderSupported}
+          isToggled={exportToBlenderEnabled}
           onToggle={setExportToBlenderEnabled}
-          disabled={!blenderSupported}
         />
 
         <ToggleComponent
           text="Auto-open .blend file in Blender when done"
-          isToggled={autoOpenBlendFile && blenderSupported}
+          isToggled={autoOpenBlendFile}
           onToggle={setAutoOpenBlendFile}
-          disabled={!blenderSupported}
         />
 
         <SubactionHeader text="3D Model Export" />
@@ -220,7 +214,6 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
               onChange={(e) =>
                 handleModelFormatToggle(format.value, e.target.checked)
               }
-              disabled={!blenderSupported}
             />
           ))}
         </div>
@@ -244,7 +237,6 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
           onToggle={(checked) =>
             dispatch(blenderExportConfigUpdated({ apply_foot_locking: checked }))
           }
-          disabled={!blenderSupported}
         />
 
         <ToggleComponent
@@ -257,8 +249,41 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
               }),
             )
           }
-          disabled={!blenderSupported}
         />
+
+        <div className="flex p-1 flex-row gap-1 items-center justify-content-space-between">
+          <span className="text sm">Smoothing (Hz, 0 = off)</span>
+          <ValueSelector
+            value={blenderExportConfig.smoothing_hz}
+            min={0}
+            max={12}
+            step={0.5}
+            onChange={(v) => dispatch(blenderExportConfigUpdated({ smoothing_hz: v }))}
+          />
+        </div>
+
+        <div className="flex p-1 flex-row gap-1 items-center justify-content-space-between">
+          <span className="text sm">Key tolerance (° / cm, 0 = every frame)</span>
+          <ValueSelector
+            value={blenderExportConfig.key_tolerance}
+            min={0}
+            max={10}
+            step={0.5}
+            onChange={(v) => dispatch(blenderExportConfigUpdated({ key_tolerance: v }))}
+          />
+        </div>
+
+        <div className="flex p-1 flex-row gap-1 items-center justify-content-space-between">
+          <span className="text sm">Fingers</span>
+          <NameDropdownSelector
+            options={FINGER_OPTIONS.map((o) => o.label)}
+            initialValue={FINGER_OPTIONS.find((o) => o.value === blenderExportConfig.fingers)?.label ?? FINGER_OPTIONS[0].label}
+            onChange={(label) => {
+              const option = FINGER_OPTIONS.find((o) => o.label === label);
+              if (option) dispatch(blenderExportConfigUpdated({ fingers: option.value }));
+            }}
+          />
+        </div>
 
         <ButtonSm
           text={isExporting ? "Exporting to Blender…" : "Process Recording with Blender"}
@@ -267,11 +292,7 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
           className="full-width quaternary mt-3"
           tooltip={true}
           tooltipPosition="pos-bottom-left"
-          tooltipText={
-            blenderSupported
-              ? "Send your motion capture recording to Blender for further processing"
-              : "Blender export only supports MediaPipe output right now"
-          }
+          tooltipText="Send your motion capture recording to Blender for further processing"
         />
 
         <ButtonSm

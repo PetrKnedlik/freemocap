@@ -68,6 +68,9 @@ export interface BlenderExportConfig {
     apply_foot_locking: boolean;
     /** Run the addon's hand/finger marker range-of-motion limit before the scene is set up. */
     limit_hand_markers_range_of_motion: boolean;
+    smoothing_hz: number;
+    key_tolerance: number;
+    fingers: "all" | "three" | "none";
 }
 
 export interface PosthocFilterConfig {
@@ -243,12 +246,14 @@ export const DEFAULT_POSTHOC_FILTER_CONFIG: PosthocFilterConfig ={
     order: 4,
 };
 
-/** Matches the addon defaults: export formats fbx+bvh, armature built in T-pose. */
 export const DEFAULT_BLENDER_EXPORT_CONFIG: BlenderExportConfig = {
-    formats: ["fbx", "bvh"],
+    formats: [],
     rest_pose: "tpose",
     apply_foot_locking: false,
     limit_hand_markers_range_of_motion: false,
+    smoothing_hz: 0,
+    key_tolerance: 2,
+    fingers: "three",
 };
 
 export const BLENDER_MODEL_FORMATS: { label: string; value: BlenderModelFormat }[] = [
@@ -299,6 +304,9 @@ const DEFAULT_MOCAP_CONFIG: MocapConfig = {
         rest_pose: DEFAULT_BLENDER_EXPORT_CONFIG.rest_pose,
         apply_foot_locking: DEFAULT_BLENDER_EXPORT_CONFIG.apply_foot_locking,
         limit_hand_markers_range_of_motion: DEFAULT_BLENDER_EXPORT_CONFIG.limit_hand_markers_range_of_motion,
+        smoothing_hz: DEFAULT_BLENDER_EXPORT_CONFIG.smoothing_hz,
+        key_tolerance: DEFAULT_BLENDER_EXPORT_CONFIG.key_tolerance,
+        fingers: DEFAULT_BLENDER_EXPORT_CONFIG.fingers,
     },
 
     detectorType: "rtmpose",

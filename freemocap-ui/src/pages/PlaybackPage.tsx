@@ -3,6 +3,7 @@ import {Footer} from '@/components/ui-components/Footer';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import {SyncedVideoPlayer} from '@/components/playback/SyncedVideoPlayer';
 import {PlaybackControls} from '@/components/playback/PlaybackControls';
+import {ClipPanel, useClips} from '@/components/playback/ClipPanel';
 import {usePlaybackController} from '@/components/playback/usePlaybackController';
 import {usePlaybackContext} from '@/components/playback/PlaybackContext';
 import {useElectronIPC} from '@/services';
@@ -80,6 +81,7 @@ const PlaybackPage: React.FC = () => {
         initialFrame: ctx?.cachedCurrentFrame ?? 0,
         onFrameChange,
     });
+    const clipsState = useClips(recordingPath, controller.currentFrame);
 
     // If every video in the current source fails to play (e.g. annotated videos
     // encoded with a codec the player doesn't support), fall back to another
@@ -229,6 +231,13 @@ const PlaybackPage: React.FC = () => {
                             availableSources={availableSources}
                             selectedSource={selectedSource}
                             onSourceChange={setSelectedSource}
+                            clipBands={clipsState.bands}
+                        />
+                        <ClipPanel
+                            state={clipsState}
+                            recordingPath={recordingPath}
+                            currentFrame={controller.currentFrame}
+                            onSeek={controller.handleSeekCommit}
                         />
                     </div>
                 </ErrorBoundary>
