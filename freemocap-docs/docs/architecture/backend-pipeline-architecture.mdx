@@ -164,7 +164,6 @@ The aggregator is where the real work happens. It runs as a child process:
 - Maintains `pipelines: dict[PipelineIdString, RealtimePipeline]`
 - **One pipeline per camera group** (singleton by camera ID set)
 - `wait_for_any_result_ready()`: concurrent `asyncio.to_thread(event.wait)` across all alive pipelines
-- `pause_unpause_all()`: toggles all camera groups
 - Thread-safe via `multiprocessing.Lock`
 
 ## Posthoc Pipeline

@@ -8,6 +8,7 @@ published through the pubsub system.
 Calibration or Kinematic reconstructions-specific orchestration (start/stop recording, triggering posthoc
 calibration) is NOT here — it belongs in the PipelineManager or route handlers.
 """
+
 import asyncio
 import logging
 import multiprocessing
@@ -17,7 +18,10 @@ from dataclasses import dataclass
 from queue import Empty
 
 from pydantic import BaseModel, ConfigDict
-from freemocap.core.tracking.tracker_definitions import RTMPOSE_WHOLEBODY_DEFINITION, MEDIAPIPE_WHOLEBODY_DEFINITION
+from freemocap.core.tracking.tracker_definitions import (
+    RTMPOSE_WHOLEBODY_DEFINITION,
+    MEDIAPIPE_WHOLEBODY_DEFINITION,
+)
 from skellycam.core.camera.config.camera_config import CameraConfigs
 from skellycam.core.camera_group.camera_group import CameraGroup
 from skellycam.core.ipc.process_management.managed_worker import WorkerMode
@@ -26,13 +30,21 @@ from skellycam.core.types.type_overloads import CameraIdString, CameraGroupIdStr
 
 from freemocap.core.pipeline.abcs.pipeline_ipc import PipelineIPC
 from freemocap.core.pipeline.realtime.camera_node import CameraNode
-from freemocap.core.pipeline.realtime.realtime_aggregator_node import RealtimeAggregatorNode
-from freemocap.core.pipeline.realtime.realtime_pipeline_config import RealtimePipelineConfig
+from freemocap.core.pipeline.realtime.realtime_aggregator_node import (
+    RealtimeAggregatorNode,
+)
+from freemocap.core.pipeline.realtime.realtime_pipeline_config import (
+    RealtimePipelineConfig,
+)
 from freemocap.core.pipeline.realtime.charuco_recorder_node import CharucoRecorderNode
 from freemocap.core.pipeline.realtime.realtime_skeleton_inference_node import (
     RealtimeSkeletonInferenceNode,
 )
-from freemocap.core.types.type_overloads import PipelineIdString, TopicSubscriptionQueue, FrameNumberInt
+from freemocap.core.types.type_overloads import (
+    PipelineIdString,
+    TopicSubscriptionQueue,
+    FrameNumberInt,
+)
 from freemocap.core.viz.frontend_keypoints_serializer import build_keypoints_payload
 from freemocap.core.viz.frontend_payload import FrontendPayload, FrontendImagePacket
 from freemocap.pubsub.pubsub_manager import PubSubTopicManager
@@ -49,6 +61,7 @@ logger = logging.getLogger(__name__)
 
 class RealtimePipelineState(BaseModel):
     """Serializable snapshot of pipeline state (for API responses)."""
+
     model_config = ConfigDict(validate_assignment=True, frozen=True)
     id: PipelineIdString
     camera_group_id: CameraGroupIdString
@@ -81,8 +94,8 @@ class RealtimePipeline:
         if not self.started:
             return False
         nodes_alive = (
-                all(node.is_alive for node in self.camera_nodes.values())
-                and self.aggregation_node.is_alive
+            all(node.is_alive for node in self.camera_nodes.values())
+            and self.aggregation_node.is_alive
         )
         if self.skeleton_inference_node is not None:
             nodes_alive = nodes_alive and self.skeleton_inference_node.is_alive
@@ -104,12 +117,12 @@ class RealtimePipeline:
 
     @classmethod
     def create(
-            cls,
-            *,
-            camera_group: CameraGroup,
-            worker_registry: WorkerRegistry,
-            pipeline_config: RealtimePipelineConfig,
-            realtime_camera_ids: list[CameraIdString] | None = None,
+        cls,
+        *,
+        camera_group: CameraGroup,
+        worker_registry: WorkerRegistry,
+        pipeline_config: RealtimePipelineConfig,
+        realtime_camera_ids: list[CameraIdString] | None = None,
     ) -> "RealtimePipeline":
         global_kill_flag = camera_group.ipc.global_kill_flag
 
@@ -133,7 +146,11 @@ class RealtimePipeline:
             # The camera group is always started with all selected cameras so their
             # shared memory exists; we just choose which ones feed the pipeline nodes.
             pipeline_camera_ids: list[CameraIdString] = (
-                [cid for cid in camera_group.configs.keys() if cid in realtime_camera_ids]
+                [
+                    cid
+                    for cid in camera_group.configs.keys()
+                    if cid in realtime_camera_ids
+                ]
                 if realtime_camera_ids is not None
                 else list(camera_group.configs.keys())
             )
@@ -155,8 +172,10 @@ class RealtimePipeline:
             }
 
             skeleton_inference_node: RealtimeSkeletonInferenceNode | None = None
-            if (pipeline_config.use_centralized_inference
-                    and pipeline_config.camera_node_config.skeleton_tracking_enabled):
+            if (
+                pipeline_config.use_centralized_inference
+                and pipeline_config.camera_node_config.skeleton_tracking_enabled
+            ):
                 skeleton_inference_node = RealtimeSkeletonInferenceNode.create(
                     camera_group_id=camera_group.id,
                     camera_ids=pipeline_camera_ids,
@@ -176,7 +195,11 @@ class RealtimePipeline:
                     camera_ids=pipeline_camera_ids,
                     ipc=ipc,
                     pubsub=pubsub,
-                    board_config=pipeline_config.camera_node_config.charuco_tracker_config.stages[0].keypoint_detectors[0].board,
+                    board_config=pipeline_config.camera_node_config.charuco_tracker_config.stages[
+                        0
+                    ]
+                    .keypoint_detectors[0]
+                    .board,
                     worker_registry=worker_registry,
                 )
 
@@ -246,8 +269,9 @@ class RealtimePipeline:
         )
 
         if not self.camera_group.started:
-            logger.debug("Starting camera group...")
-            self.camera_group.start()
+            raise RuntimeError(
+                f"Camera group [{self.camera_group_id}] must be started before RealtimePipeline [{self.id}]"
+            )
 
         self.aggregation_node.start()
 
@@ -293,9 +317,15 @@ class RealtimePipeline:
         for node in self.camera_nodes.values():
             if node.is_alive:
                 node.shutdown()
-        if self.skeleton_inference_node is not None and self.skeleton_inference_node.is_alive:
+        if (
+            self.skeleton_inference_node is not None
+            and self.skeleton_inference_node.is_alive
+        ):
             self.skeleton_inference_node.shutdown()
-        if self.charuco_recorder_node is not None and self.charuco_recorder_node.is_alive:
+        if (
+            self.charuco_recorder_node is not None
+            and self.charuco_recorder_node.is_alive
+        ):
             self.charuco_recorder_node.shutdown()
         if self.aggregation_node.is_alive:
             self.aggregation_node.shutdown()
@@ -318,7 +348,9 @@ class RealtimePipeline:
         new_detector = new_config.camera_node_config.detector_type
 
         self.config = new_config
-        logger.trace(f"Pushing new config to realtime pipeline: {self.id} \n {new_config.model_dump_json(indent=4)}")
+        logger.trace(
+            f"Pushing new config to realtime pipeline: {self.id} \n {new_config.model_dump_json(indent=4)}"
+        )
         self.pubsub.publish(
             topic_type=PipelineConfigUpdateTopic,
             message=PipelineConfigUpdateMessage(pipeline_config=new_config),
@@ -326,8 +358,13 @@ class RealtimePipeline:
 
         if old_skeleton and not new_skeleton:
             # Skeleton tracking disabled: shut down the centralized inference node.
-            if self.skeleton_inference_node is not None and self.skeleton_inference_node.is_alive:
-                logger.info(f"RealtimePipeline [{self.id}]: skeleton tracking disabled — shutting down SkeletonInferenceNode")
+            if (
+                self.skeleton_inference_node is not None
+                and self.skeleton_inference_node.is_alive
+            ):
+                logger.info(
+                    f"RealtimePipeline [{self.id}]: skeleton tracking disabled — shutting down SkeletonInferenceNode"
+                )
                 self.skeleton_inference_node.shutdown()
             self.skeleton_inference_node = None
 
@@ -362,7 +399,10 @@ class RealtimePipeline:
                 f"RealtimePipeline [{self.id}]: detector_type changed ({old_detector} -> {new_detector}) — "
                 f"restarting SkeletonInferenceNode"
             )
-            if self.skeleton_inference_node is not None and self.skeleton_inference_node.is_alive:
+            if (
+                self.skeleton_inference_node is not None
+                and self.skeleton_inference_node.is_alive
+            ):
                 self.skeleton_inference_node.shutdown()
             self.skeleton_inference_node = RealtimeSkeletonInferenceNode.create(
                 camera_group_id=self.camera_group.id,
@@ -420,7 +460,9 @@ class RealtimePipeline:
         self._pre_calibration_config = None
         self.update_config(restored_config)
 
-    async def update_camera_configs(self, camera_configs: CameraConfigs) -> CameraConfigs:
+    async def update_camera_configs(
+        self, camera_configs: CameraConfigs
+    ) -> CameraConfigs:
         return await self.camera_group.update_camera_settings(
             requested_configs=camera_configs,
         )
@@ -450,7 +492,6 @@ class RealtimePipeline:
                     return FrontendImagePacket(
                         images_bytearray=frames_bytearray,
                         multiframe_timestamp=mf_timestamp,
-
                         frontend_payload=FrontendPayload(
                             frame_number=frame_number,
                             camera_group_id=self.camera_group.id,
@@ -482,7 +523,9 @@ class RealtimePipeline:
         )
         if payload is not None:
             frames_bytearray, mf_timestamp = payload
-            detector_type = aggregation_output.pipeline_config.camera_node_config.detector_type
+            detector_type = (
+                aggregation_output.pipeline_config.camera_node_config.detector_type
+            )
             if detector_type == "mediapipe":
                 # Mediapipe keypoints use body.{point} naming (stage-prefixed). Embed names
                 # in both the KEYPOINTS_3D block and a SKELETON_3D block so ConnectionRenderer
@@ -500,7 +543,11 @@ class RealtimePipeline:
                 # The rigidified skeleton covers body + hands but not face.
                 # Merge raw face keypoints from keypoints_arrays so the frontend's
                 # SKELETON_3D block includes face points and can draw face connections.
-                rtm_skeleton = dict(aggregation_output.skeleton) if aggregation_output.skeleton else {}
+                rtm_skeleton = (
+                    dict(aggregation_output.skeleton)
+                    if aggregation_output.skeleton
+                    else {}
+                )
                 for name, coords in aggregation_output.keypoints_arrays.items():
                     if name.startswith("face_"):
                         rtm_skeleton[name] = coords
@@ -514,7 +561,9 @@ class RealtimePipeline:
             return FrontendImagePacket(
                 images_bytearray=frames_bytearray,
                 multiframe_timestamp=mf_timestamp,
-                frontend_payload=FrontendPayload.from_aggregation_output(aggregation_output),
+                frontend_payload=FrontendPayload.from_aggregation_output(
+                    aggregation_output
+                ),
                 keypoints_binary_payload=keypoints_binary_payload,
             )
         return None

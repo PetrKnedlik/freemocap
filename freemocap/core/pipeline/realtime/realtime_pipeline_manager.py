@@ -11,6 +11,7 @@ Responsibilities:
   - Recording orchestration (start/stop across all pipelines)
   - Orderly shutdown
 """
+
 import asyncio
 import logging
 import multiprocessing
@@ -22,7 +23,9 @@ from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.types.type_overloads import CameraIdString
 
 from freemocap.core.pipeline.abcs.pipeline_manager_abc import PipelineManagerABC
-from freemocap.core.pipeline.realtime.realtime_aggregator_node import RealtimePipelineConfig
+from freemocap.core.pipeline.realtime.realtime_aggregator_node import (
+    RealtimePipelineConfig,
+)
 from freemocap.core.pipeline.realtime.realtime_pipeline import RealtimePipeline
 from freemocap.core.types.type_overloads import PipelineIdString, FrameNumberInt
 from freemocap.core.viz.frontend_payload import FrontendPayload, FrontendImagePacket
@@ -135,9 +138,9 @@ class RealtimePipelineManager(PipelineManagerABC):
             t.cancel()
 
     def get_latest_frontend_payloads(
-            self,
-            if_newer_than: FrameNumberInt,
-            display_image_sizes: dict[str, dict[str, float]] | None = None,
+        self,
+        if_newer_than: FrameNumberInt,
+        display_image_sizes: dict[str, dict[str, float]] | None = None,
     ) -> list[FrontendImagePacket]:
         latest: list[FrontendImagePacket] = []
         with self.lock:
@@ -153,11 +156,6 @@ class RealtimePipelineManager(PipelineManagerABC):
     # ------------------------------------------------------------------
     # Lifecycle
     # ------------------------------------------------------------------
-
-    def pause_unpause_all(self) -> None:
-        with self.lock:
-            for pipeline in self.pipelines.values():
-                pipeline.camera_group.pause_unpause()
 
     def shutdown(self) -> None:
         with self.lock:

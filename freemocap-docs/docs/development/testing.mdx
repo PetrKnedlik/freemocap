@@ -18,7 +18,6 @@ FreeMoCap uses a multi-layered testing strategy spanning the Python backend, Rea
 | **Backend unit** | `pytest` | Individual functions, models, utilities | Every commit |
 | **Backend integration** | `pytest` + `httpx` | REST endpoints, WebSocket, pipeline startup | Before PR |
 | **Frontend unit** | Vitest (via Vite) | Components, hooks, Redux slices | Every commit |
-| **E2E** | Playwright | Full app (Electron + backend) | Before release |
 | **Multi-Python** | `nox` | Tests against Python 3.11, 3.12, 3.13 | Before release |
 
 ## Running Tests
@@ -49,12 +48,6 @@ cd freemocap-ui
 
 # Run frontend tests
 npm test
-
-# Run E2E tests (requires Playwright)
-npm run e2e
-
-# E2E setup (first time)
-npm run pree2e
 ```
 
 ### Linting & Type Checking
@@ -96,15 +89,5 @@ freemocap-ui/src/
         └── cameras/
             └── cameras-slice.test.ts
 ```
-
-## E2E Testing
-
-E2E tests use Playwright to drive the full Electron application against a running Python backend. They cover:
-
-- Camera detection and connection
-- Recording start/stop lifecycle
-- Calibration workflow
-- Mocap processing pipeline
-- Blender export
 
 <Tip shortInfo="See TESTING.md in the repo root for the comprehensive testing guide with details on test coverage expectations, mocking patterns, and CI integration." />

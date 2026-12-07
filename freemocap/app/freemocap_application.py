@@ -3,6 +3,7 @@ Top-level FreemocapApplication: owns the camera group manager, the realtime and
 posthoc pipeline managers, and the worker registry, and orchestrates recording and
 calibration/mocap pipeline operations.
 """
+
 import logging
 import multiprocessing
 from dataclasses import dataclass, field
@@ -10,19 +11,30 @@ from multiprocessing.sharedctypes import Synchronized
 
 from fastapi import FastAPI
 from skellycam.core.camera.config.camera_config import CameraConfigs
-from skellycam.core.camera_group.camera_group_manager import CameraGroupManager, get_or_create_camera_group_manager
+from skellycam.core.camera_group.camera_group_manager import (
+    CameraGroupManager,
+    get_or_create_camera_group_manager,
+)
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
 from skellycam.core.types.type_overloads import CameraIdString
 
 from freemocap.core.pipeline.posthoc.posthoc_pipeline import PosthocPipeline
-from freemocap.core.pipeline.posthoc.posthoc_pipeline_manager import PosthocPipelineManager
+from freemocap.core.pipeline.posthoc.posthoc_pipeline_manager import (
+    PosthocPipelineManager,
+)
 from freemocap.core.pipeline.posthoc.sync_job import SyncJob
 from freemocap.core.pipeline.posthoc.sync_job_manager import SyncJobManager
-from freemocap.core.pipeline.realtime.realtime_aggregator_node import RealtimePipelineConfig
+from freemocap.core.pipeline.realtime.realtime_aggregator_node import (
+    RealtimePipelineConfig,
+)
 from freemocap.core.pipeline.realtime.realtime_pipeline import RealtimePipeline
-from freemocap.core.pipeline.realtime.realtime_pipeline_manager import RealtimePipelineManager
-from freemocap.core.tasks.calibration.calibration_task_config import PosthocCalibrationPipelineConfig
+from freemocap.core.pipeline.realtime.realtime_pipeline_manager import (
+    RealtimePipelineManager,
+)
+from freemocap.core.tasks.calibration.calibration_task_config import (
+    PosthocCalibrationPipelineConfig,
+)
 from freemocap.core.tasks.mocap.mocap_task_config import PosthocMocapPipelineConfig
 from freemocap.core.types.type_overloads import FrameNumberInt
 from freemocap.core.viz.frontend_payload import FrontendImagePacket, FrontendPayload
@@ -66,6 +78,7 @@ class FreemocapApplication:
     @property
     def should_continue(self) -> bool:
         return not self.global_kill_flag.value
+
     # ------------------------------------------------------------------
     # Recording orchestration
     # ------------------------------------------------------------------
@@ -91,10 +104,10 @@ class FreemocapApplication:
     # ------------------------------------------------------------------
 
     async def create_or_update_realtime_pipeline(
-            self,
-            camera_configs: CameraConfigs,
-            pipeline_config: RealtimePipelineConfig,
-            realtime_camera_ids: list[CameraIdString] | None = None,
+        self,
+        camera_configs: CameraConfigs,
+        pipeline_config: RealtimePipelineConfig,
+        realtime_camera_ids: list[CameraIdString] | None = None,
     ) -> RealtimePipeline:
 
         for pipeline in self.realtime_pipeline_manager.pipelines.values():
@@ -116,9 +129,9 @@ class FreemocapApplication:
     # ------------------------------------------------------------------
 
     async def create_posthoc_calibration_pipeline(
-            self,
-            recording_info: RecordingInfo,
-            calibration_config: PosthocCalibrationPipelineConfig,
+        self,
+        recording_info: RecordingInfo,
+        calibration_config: PosthocCalibrationPipelineConfig,
     ) -> PosthocPipeline:
         pipeline = self.posthoc_pipeline_manager.create_calibration_pipeline(
             recording_info=recording_info,
@@ -127,9 +140,9 @@ class FreemocapApplication:
         return pipeline
 
     async def create_posthoc_mocap_pipeline(
-            self,
-            recording_info: RecordingInfo,
-            mocap_config: PosthocMocapPipelineConfig,
+        self,
+        recording_info: RecordingInfo,
+        mocap_config: PosthocMocapPipelineConfig,
     ) -> PosthocPipeline:
         pipeline = self.posthoc_pipeline_manager.create_mocap_pipeline(
             recording_info=recording_info,
@@ -162,9 +175,9 @@ class FreemocapApplication:
         await self.realtime_pipeline_manager.wait_for_any_result_ready(timeout=timeout)
 
     def get_latest_frontend_payloads(
-            self,
-            if_newer_than: FrameNumberInt,
-            display_image_sizes: dict[str, dict[str, float]] | None = None,
+        self,
+        if_newer_than: FrameNumberInt,
+        display_image_sizes: dict[str, dict[str, float]] | None = None,
     ) -> tuple[list[FrontendImagePacket], list[PipelineProgressMessage]]:
         # Drain BEFORE evicting so terminal COMPLETE/FAILED messages aren't lost
         posthoc_progress = self.posthoc_pipeline_manager.get_progress_updates()
@@ -177,22 +190,33 @@ class FreemocapApplication:
         if not active_pipelines:
             # Camera-only / posthoc-only path
             results: list[FrontendImagePacket] = []
-            for cg_id, payload in self.camera_group_manager.get_latest_frontend_payloads(
-                    if_newer_than=if_newer_than,
-                    display_image_sizes=display_image_sizes,
+            for (
+                cg_id,
+                payload,
+            ) in self.camera_group_manager.get_latest_frontend_payloads(
+                if_newer_than=if_newer_than,
+                display_image_sizes=display_image_sizes,
             ).items():
-                frame_number, mf_timestamp, image_bytes = payload  # unpack the known tuple shape
-                results.append(FrontendImagePacket(
-                    images_bytearray=image_bytes,
-                    multiframe_timestamp=mf_timestamp,
-                    frontend_payload=FrontendPayload(camera_group_id=cg_id, frame_number=frame_number),
-                ))
+                frame_number, mf_timestamp, image_bytes = (
+                    payload  # unpack the known tuple shape
+                )
+                results.append(
+                    FrontendImagePacket(
+                        images_bytearray=image_bytes,
+                        multiframe_timestamp=mf_timestamp,
+                        frontend_payload=FrontendPayload(
+                            camera_group_id=cg_id, frame_number=frame_number
+                        ),
+                    )
+                )
             return results, posthoc_progress
 
         # Realtime pipeline path — delegate to manager, which also returns FrontendImagePacket
-        realtime_pipeline_packets = self.realtime_pipeline_manager.get_latest_frontend_payloads(
-            if_newer_than=if_newer_than,
-            display_image_sizes=display_image_sizes,
+        realtime_pipeline_packets = (
+            self.realtime_pipeline_manager.get_latest_frontend_payloads(
+                if_newer_than=if_newer_than,
+                display_image_sizes=display_image_sizes,
+            )
         )
 
         return realtime_pipeline_packets, posthoc_progress
@@ -228,9 +252,6 @@ class FreemocapApplication:
         self.realtime_pipeline_manager.shutdown()
         self.posthoc_pipeline_manager.shutdown()
         self.sync_job_manager.shutdown()
-
-    def pause_unpause_pipelines(self) -> None:
-        self.realtime_pipeline_manager.pause_unpause_all()
 
     def close(self) -> None:
         self.global_kill_flag.value = True
