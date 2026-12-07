@@ -1,4 +1,6 @@
 import importlib.util
+
+import cv2
 import json
 import logging
 from copy import deepcopy
@@ -10,16 +12,25 @@ from skellycam.core.recorders.videos.parse_video_filename import VIDEO_EXTENSION
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
 
 from freemocap.app.freemocap_application import get_freemocap_app
-from freemocap.core.tasks.calibration.calibration_task_config import PosthocCalibrationPipelineConfig
+from freemocap.core.tasks.calibration.calibration_task_config import (
+    PosthocCalibrationPipelineConfig,
+)
 from freemocap.pubsub.pubsub_topics import (
     CalibrationRecordingStateMessage,
     CalibrationRecordingStateTopic,
 )
 from freemocap.system.default_paths import FREEMOCAP_TEST_DATA_PATH
+from freemocap.core.tasks.calibration.shared.calibration_snapshot import (
+    SNAPSHOT_FOLDER_NAME,
+    check_snapshot,
+    save_snapshot,
+)
 
 logger = logging.getLogger(__name__)
 
-calibration_router = APIRouter(prefix="/calibration", tags=["Capture Volume Calibration"])
+calibration_router = APIRouter(
+    prefix="/calibration", tags=["Capture Volume Calibration"]
+)
 
 
 # ==================== Request/Response Models ====================
@@ -35,7 +46,9 @@ class CalibrationConfigResponse(BaseModel):
 
 
 def _calibrate_request_schema_extra(schema: dict) -> None:
-    schema["examples"] = [CalibrateRecordingRequest.create_test_data_request().model_dump(by_alias=True)]
+    schema["examples"] = [
+        CalibrateRecordingRequest.create_test_data_request().model_dump(by_alias=True)
+    ]
 
 
 class CalibrateRecordingRequest(BaseModel):
@@ -49,11 +62,14 @@ class CalibrateRecordingRequest(BaseModel):
     )
     calibration_recording_directory: str | None = Field(
         alias="calibrationRecordingDirectory",
-        description="Optional directory for calibration recording, if None/null use most recent successful recording", )
+        description="Optional directory for calibration recording, if None/null use most recent successful recording",
+    )
 
     def to_recording_info(self) -> RecordingInfo:
         if self.calibration_recording_directory is None:
-            raise RuntimeError("CalibrationConfig.calibration_recording_directory not set")
+            raise RuntimeError(
+                "CalibrationConfig.calibration_recording_directory not set"
+            )
         recording_dir = Path(self.calibration_recording_directory).expanduser()
         return RecordingInfo(
             recording_directory=str(recording_dir.parent),
@@ -68,12 +84,17 @@ class CalibrateRecordingRequest(BaseModel):
         config.charuco_board.squares_x = 7
         config.charuco_board.squares_y = 5
         config.charuco_board.square_length_mm = 54
-        return cls(calibration_config=config,
-                   calibration_recording_directory=FREEMOCAP_TEST_DATA_PATH)
+        return cls(
+            calibration_config=config,
+            calibration_recording_directory=FREEMOCAP_TEST_DATA_PATH,
+        )
 
 
 class StopCalibrationRecordingRequest(BaseModel):
-    calibration_config: PosthocCalibrationPipelineConfig = Field(alias="calibrationTaskConfig")
+    calibration_config: PosthocCalibrationPipelineConfig = Field(
+        alias="calibrationTaskConfig"
+    )
+    process: bool = True
 
 
 class StartCalibrationRecordingResponse(BaseModel):
@@ -116,7 +137,8 @@ def _reject_if_recording_directory_not_empty(recording_info: RecordingInfo) -> N
     if not videos_dir.is_dir():
         return
     existing_videos = sorted(
-        p for p in videos_dir.iterdir()
+        p
+        for p in videos_dir.iterdir()
         if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
     )
     if existing_videos:
@@ -137,7 +159,7 @@ def _reject_if_recording_directory_not_empty(recording_info: RecordingInfo) -> N
 
 @calibration_router.post("/recording/start")
 async def start_calibration_recording(
-        request: CalibrateRecordingRequest,
+    request: CalibrateRecordingRequest,
 ) -> StartCalibrationRecordingResponse:
     """Start calibration recording with given config."""
     try:
@@ -174,7 +196,9 @@ async def start_calibration_recording(
                         f"[{pipeline.id}] — continuing with skeleton inference on"
                     )
 
-        return StartCalibrationRecordingResponse(success=True, message="Recording started")
+        return StartCalibrationRecordingResponse(
+            success=True, message="Recording started"
+        )
     except HTTPException:
         raise
     except Exception as e:
@@ -182,17 +206,39 @@ async def start_calibration_recording(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _latest_camera_images() -> dict:
+    images = {}
+    for group in get_freemocap_app().camera_group_manager.camera_groups.values():
+        for camera_id, frame in (group.get_latest_frames() or {}).items():
+            rotation = int(frame.frame_metadata.camera_info.rotation[0])
+            image = frame.image[0]
+            images[str(camera_id)] = cv2.rotate(image, rotation) if rotation != -1 else image.copy()
+    return images
+
+
+@calibration_router.get("/snapshot/check")
+def check_calibration_snapshot() -> dict:
+    images = _latest_camera_images()
+    if not images:
+        raise HTTPException(status_code=409, detail="No camera frames available")
+    cameras = check_snapshot(images)
+    return {"valid": all(c["status"] == "ok" for c in cameras.values()), "cameras": cameras}
+
+
 @calibration_router.post("/recording/stop")
 async def stop_calibration_recording(
-        request: StopCalibrationRecordingRequest,
+    request: StopCalibrationRecordingRequest,
 ) -> dict:
     """Stop current calibration recording and launch posthoc calibration pipeline."""
     app = get_freemocap_app()
     try:
+        snapshot_images = _latest_camera_images() if request.process else {}
         recording_info = await app.stop_recording_all()
         if recording_info is None:
             logger.warning("No active recording to stop")
             return {"success": True}
+        if snapshot_images:
+            save_snapshot(snapshot_images, Path(recording_info.full_recording_path) / SNAPSHOT_FOLDER_NAME)
 
         # Notify realtime pipelines that calibration recording has stopped
         # so the CharucoRecorderNode flushes its buffer to the cache file.
@@ -218,12 +264,23 @@ async def stop_calibration_recording(
                         f"[{pipeline.id}]"
                     )
 
-        logger.info(f"Recording stopped - saved to: {recording_info.full_recording_path}")
+        logger.info(
+            f"Recording stopped - saved to: {recording_info.full_recording_path}"
+        )
+        if not request.process:
+            logger.info("Calibration recording cancelled, not processing")
+            return {
+                "success": True,
+                "recording_name": recording_info.recording_name,
+                "recording_path": str(recording_info.full_recording_path),
+            }
         pipeline = await app.create_posthoc_calibration_pipeline(
             recording_info=recording_info,
             calibration_config=request.calibration_config,
         )
-        logger.info("Calibration recording stopped, posthoc calibration pipeline launched")
+        logger.info(
+            "Calibration recording stopped, posthoc calibration pipeline launched"
+        )
         return {
             "success": True,
             "pipeline_id": pipeline.id,
@@ -247,17 +304,20 @@ def get_pyceres_availability() -> PyceresAvailabilityResponse:
 
 
 @calibration_router.post("/recording/calibrate")
-async def calibrate_recording(request: CalibrateRecordingRequest) -> CalibrateRecordingResponse:
+async def calibrate_recording(
+    request: CalibrateRecordingRequest,
+) -> CalibrateRecordingResponse:
     """Process and calibrate a previously recorded session."""
     app = get_freemocap_app()
     try:
-
         recording_info = request.to_recording_info()
         pipeline = await app.create_posthoc_calibration_pipeline(
             recording_info=recording_info,
             calibration_config=request.calibration_config,
         )
-        logger.info(f"Calibrating recording at: {recording_info.full_recording_path} with calibration config:\n {request.calibration_config.model_dump_json(indent=2)}")
+        logger.info(
+            f"Calibrating recording at: {recording_info.full_recording_path} with calibration config:\n {request.calibration_config.model_dump_json(indent=2)}"
+        )
         return CalibrateRecordingResponse(
             success=True,
             message="Calibration pipeline launched",

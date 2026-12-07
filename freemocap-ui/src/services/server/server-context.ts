@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { FramerateStore } from './server-helpers/framerate-store';
 import type { LogStore } from './server-helpers/log-store';
 import type { TrackedObjectDefinition } from './server-helpers/tracked-object-definition';
+import type { CharucoObservation } from './server-helpers/image-overlay/charuco-types';
 import type { Point3d, BodyKinematics } from '@/components/viewport3d';
 import type { KeypointsCallback, KeypointsFrame } from '@/components/viewport3d/KeypointsSourceContext';
 
@@ -15,6 +16,7 @@ export interface ServerContextValue {
     sendWebsocketMessage: (data: string | object) => void;
     setCanvasForCamera: (cameraId: string, canvas: HTMLCanvasElement) => void;
     getFps: (cameraId: string) => number | null;
+    getFrameSize: (cameraId: string) => {width: number; height: number} | null;
     getServerFps: () => number | null;
     getFramerateStore: () => FramerateStore;
     getLogStore: () => LogStore;
@@ -25,6 +27,7 @@ export interface ServerContextValue {
     subscribeToCenterOfMass: (cb: CoMCallback) => () => void;
     subscribeToXcom: (cb: CoMCallback) => () => void;
     subscribeToBodyKinematics: (cb: (bk: BodyKinematics | null) => void) => () => void;
+    subscribeToCharuco: (cb: (overlays: Record<string, CharucoObservation>) => void) => () => void;
     getLatestKeypoints: () => KeypointsFrame | null;
     getLatestSkeleton: () => KeypointsFrame | null;
     setOverlayVisibility: (charuco: boolean, skeleton: boolean) => void;

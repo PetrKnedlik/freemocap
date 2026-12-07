@@ -126,6 +126,17 @@ export const RecordingControlPanel: React.FC = () => {
     }
   };
 
+  const handleCancelRecording = async (): Promise<void> => {
+    if (pendingOperation || !recordingInfo.isRecording) return;
+    dispatch(pendingOperationSet({ type: "stop", timestamp: Date.now() }));
+    try {
+      await dispatch(stopRecording()).unwrap();
+    } catch (error) {
+      console.error("Failed to stop recording:", error);
+      dispatch(pendingOperationSet(null));
+    }
+  };
+
   const recordingStartTime = recordingInfo.startedAt
     ? new Date(recordingInfo.startedAt).getTime()
     : null;
@@ -155,6 +166,7 @@ export const RecordingControlPanel: React.FC = () => {
                 : undefined
             }
             onClick={handleRecordButtonClick}
+            onCancel={handleCancelRecording}
           />
         </div>
         {/* Delay toggle */}

@@ -12,8 +12,12 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
-from freemocap.core.tasks.calibration.shared.calibration_paths import create_camera_calibration_file_name, \
-    get_calibrations_folder_path, get_last_successful_calibration_toml_path
+from freemocap.core.tasks.calibration.shared.calibration_paths import (
+    create_camera_calibration_file_name,
+    get_calibrations_folder_path,
+    get_last_successful_calibration_toml_path,
+)
+from freemocap.core.tasks.calibration.shared.calibration_snapshot import promote_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -47,5 +51,6 @@ def save_calibration_copies(
     last_successful = get_last_successful_calibration_toml_path()
     save_fn(last_successful)
     logger.info(f"Saved as last successful calibration: {last_successful}")
+    promote_snapshot(recording_folder_path)
 
     return recording_toml

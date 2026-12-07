@@ -18,7 +18,7 @@ export const AppContent = function () {
     const { i18n } = useTranslation();
     const dispatch = useAppDispatch();
     const direction = getLocaleDirection(i18n.language);
-    const [welcomeOpen, setWelcomeOpen] = React.useState(true);
+    const [welcomeOpen, setWelcomeOpen] = React.useState(false);
     const [settingsOpen, setSettingsOpen] = React.useState(false);
 
     // The native menu's "Settings…" fires this event (see useMenuActions).

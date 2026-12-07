@@ -5,6 +5,7 @@ import {
     computeOptimalTiling,
     tilingFromColumns,
     buildLayout,
+    buildRowLayout,
 } from '@/utils/gridTiling';
 
 // ── Defaults ────────────────────────────────────────────────────────────────
@@ -36,6 +37,7 @@ export interface UseGridLayoutOptions {
     /** Additional dependencies that trigger user-override reset. When any change,
      *  drag/resize overrides are discarded. */
     extraResetDeps?: React.DependencyList;
+    rowGroups?: string[][];
 }
 
 export interface UseGridLayoutResult {
@@ -75,7 +77,13 @@ export function useGridLayout(options: UseGridLayoutOptions): UseGridLayoutResul
         measureParent = true,
         minRowHeight = DEFAULT_MIN_ROW_HEIGHT,
         extraResetDeps = [],
+        rowGroups,
     } = options;
+
+    const groups = useMemo(() => {
+        const nonEmpty = rowGroups?.filter((g) => g.length > 0) ?? [];
+        return manualColumns === null && nonEmpty.length > 1 ? nonEmpty : null;
+    }, [rowGroups, manualColumns]);
 
     // ── Container measurement ───────────────────────────────────────────────
 
@@ -104,7 +112,9 @@ export function useGridLayout(options: UseGridLayoutOptions): UseGridLayoutResul
 
     const prevTilingRef = useRef<Tiling>({cols: 1, rows: 1});
     const tiling = useMemo(() => {
-        const candidate = manualColumns !== null
+        const candidate = groups
+            ? {cols: Math.max(...groups.map((g) => g.length)), rows: groups.length}
+            : manualColumns !== null
             ? tilingFromColumns(itemIds.length, manualColumns)
             : computeOptimalTiling(itemIds.length, width, height, margin);
         const prev = prevTilingRef.current;
@@ -113,7 +123,7 @@ export function useGridLayout(options: UseGridLayoutOptions): UseGridLayoutResul
         }
         prevTilingRef.current = candidate;
         return candidate;
-    }, [itemIds.length, width, height, manualColumns, margin]);
+    }, [itemIds.length, width, height, manualColumns, margin, groups]);
 
     // ── Layout state ────────────────────────────────────────────────────────
 
@@ -124,12 +134,12 @@ export function useGridLayout(options: UseGridLayoutOptions): UseGridLayoutResul
     useEffect(() => {
         setUserLayout(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [itemIds, tiling, resetKey, ...extraResetDeps]);
+    }, [itemIds, tiling, resetKey, groups, ...extraResetDeps]);
 
     const layout = useMemo(() => {
         if (userLayout !== null) return userLayout;
-        return buildLayout(itemIds, tiling, gridCols);
-    }, [itemIds, tiling, gridCols, userLayout]);
+        return groups ? buildRowLayout(groups, gridCols) : buildLayout(itemIds, tiling, gridCols);
+    }, [itemIds, tiling, gridCols, userLayout, groups]);
 
     // ── Row height & grid config ────────────────────────────────────────────
 

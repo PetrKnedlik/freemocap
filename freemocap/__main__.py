@@ -5,6 +5,8 @@ import os
 import signal
 import sys
 
+os.environ.setdefault("PYTHONUTF8", "1")
+
 # Ensure sys.stdout/sys.stderr are valid — PyInstaller frozen subprocesses
 # may set them to None, which breaks libraries like tqdm that write to stderr.
 if sys.stdout is None:
@@ -15,7 +17,7 @@ if sys.stderr is None:
 logger = logging.getLogger(__name__)
 
 
-async def main(force_preferred_port:bool=True) -> None:
+async def main(force_preferred_port: bool = True) -> None:
     # Heavy imports are here (not at module level) so that multiprocessing
     # child processes don't re-import the entire app tree on Windows.
     # Windows uses the `spawn` start method, which re-executes this file
@@ -37,9 +39,10 @@ async def main(force_preferred_port:bool=True) -> None:
     from freemocap.system.logging.log_queue_consumer import (
         start_log_queue_consumer,
         stop_log_queue_consumer,
-    )    
-    from freemocap.utilities.asyncio_exception_handler import suppress_proactor_connection_reset
-
+    )
+    from freemocap.utilities.asyncio_exception_handler import (
+        suppress_proactor_connection_reset,
+    )
 
     if force_preferred_port:
         port = PREFERRED_PORT
@@ -53,11 +56,10 @@ async def main(force_preferred_port:bool=True) -> None:
     suppress_proactor_connection_reset(asyncio.get_running_loop())
 
     start_log_queue_consumer()
-    
+
     global_kill_flag = multiprocessing.Value("b", False)
     worker_registry = WorkerRegistry(
-        global_kill_flag=global_kill_flag,
-        worker_mode=WorkerMode.PROCESS
+        global_kill_flag=global_kill_flag, worker_mode=WorkerMode.PROCESS
     )
     worker_registry.start_heartbeat()
 
@@ -69,13 +71,17 @@ async def main(force_preferred_port:bool=True) -> None:
 
     def handle_signal(signum: int, frame: object) -> None:
         """Handle shutdown signals."""
-        logger.info(f"Received signal {signum}({signum_to_signal_name[signum]}), initiating shutdown...")
+        logger.info(
+            f"Received signal {signum}({signum_to_signal_name[signum]}), initiating shutdown..."
+        )
         global_kill_flag.value = True
         if server:
             server.should_exit = True
 
     for sigint, signal_name in signum_to_signal_name.items():
-        logger.trace(f"Registering shutdown signal {sigint}: ({signum_to_signal_name[sigint]})")
+        logger.trace(
+            f"Registering shutdown signal {sigint}: ({signum_to_signal_name[sigint]})"
+        )
         signal.signal(sigint, handle_signal)
 
     try:
@@ -114,8 +120,11 @@ async def main(force_preferred_port:bool=True) -> None:
         stop_log_queue_consumer()
         logger.success("Done! Thank you for using FreeMocap")
 
+
 def run_main() -> None:
     asyncio.run(main())
+
+
 if __name__ == "__main__":
     multiprocessing.freeze_support()  # Required for PyInstaller + multiprocessing on Windows
     try:

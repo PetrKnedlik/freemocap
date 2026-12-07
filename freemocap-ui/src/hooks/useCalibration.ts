@@ -20,6 +20,10 @@ import {
     startCalibrationRecording,
     stopCalibrationRecording,
 } from "@/store/slices/calibration";
+import {applyRealtimePipeline, selectPipelineConfig} from "@/store/slices/realtime";
+import type {RealtimePipelineConfig} from "@/store/slices/realtime/realtime-types";
+
+let configBeforeCalibration: RealtimePipelineConfig | null = null;
 
 function calibrationDirectoryInfoEqual(a: CalibrationDirectoryInfo | null, b: CalibrationDirectoryInfo): boolean {
     if (!a) return false;
@@ -106,12 +110,26 @@ export function useCalibration() {
         dispatch(pathRecomputed());
     }, [dispatch]);
 
-    const dispatchStartCalibrationRecording = useCallback(() => {
+    const dispatchStartCalibrationRecording = useCallback(async () => {
+        const config = selectPipelineConfig(store.getState());
+        configBeforeCalibration = config;
+        await dispatch(applyRealtimePipeline({
+            ...config,
+            camera_node_config: {...config.camera_node_config, charuco_tracking_enabled: true, skeleton_tracking_enabled: false},
+            aggregator_config: {...config.aggregator_config, triangulation_enabled: false},
+        }));
         dispatch(startCalibrationRecording());
     }, [dispatch]);
 
-    const dispatchStopCalibrationRecording = useCallback(() => {
-        dispatch(stopCalibrationRecording());
+    const dispatchStopCalibrationRecording = useCallback(async (process: boolean = true) => {
+        await dispatch(stopCalibrationRecording({process}));
+        if (configBeforeCalibration) {
+            dispatch(applyRealtimePipeline({
+                ...configBeforeCalibration,
+                camera_node_config: {...configBeforeCalibration.camera_node_config, charuco_tracking_enabled: false},
+            }));
+            configBeforeCalibration = null;
+        }
     }, [dispatch]);
 
     const calibrate = useCallback(() => {

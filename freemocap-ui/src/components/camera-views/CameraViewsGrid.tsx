@@ -1,4 +1,4 @@
-import React, {useMemo} from "react";
+import React, {useEffect, useMemo, useState} from "react";
 import ReactGridLayout, {noCompactor} from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
@@ -10,6 +10,8 @@ import {selectAutoApply, selectCameras, selectIsLoading} from "@/store/slices/ca
 import {selectIsAnyRecording} from "@/store/slices/recording/recording-slice";
 import {useGridLayout} from "@/hooks/useGridLayout";
 import CameraEmptyState from "@/components/ui-components/camerasEmptyState";
+import {CalibrationReadinessBanner} from "./CalibrationReadinessBanner";
+import {CalibrationSnapshotBanner} from "./CalibrationSnapshotBanner";
 
 interface CameraViewsGridProps {
     manualColumns: number | null;
@@ -17,7 +19,8 @@ interface CameraViewsGridProps {
 }
 
 export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns, resetKey }) => {
-    const { connectedCameraIds } = useServer();
+    const { connectedCameraIds, getFrameSize } = useServer();
+    const [portraitKey, setPortraitKey] = useState("");
     const { t } = useTranslation();
     const isRecording = useAppSelector(selectIsAnyRecording);
     const isLoading = useAppSelector(selectIsLoading);
@@ -45,6 +48,24 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
             .join("|");
     }, [cameras]);
 
+    useEffect(() => {
+        const timer = window.setInterval(() => {
+            const key = sortedCameraIds
+                .filter((id) => {
+                    const size = getFrameSize(id);
+                    return size !== null && size.height > size.width;
+                })
+                .join("|");
+            setPortraitKey((prev) => (prev === key ? prev : key));
+        }, 1000);
+        return () => window.clearInterval(timer);
+    }, [sortedCameraIds, getFrameSize]);
+
+    const rowGroups = useMemo(() => {
+        const portrait = new Set(portraitKey.split("|"));
+        return [sortedCameraIds.filter((id) => portrait.has(id)), sortedCameraIds.filter((id) => !portrait.has(id))];
+    }, [sortedCameraIds, portraitKey]);
+
     const {
         containerRef,
         width,
@@ -58,6 +79,7 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
         resetKey,
         measureParent: true,
         extraResetDeps: [configFingerprint],
+        rowGroups,
     });
 
     if (sortedCameraIds.length === 0) {
@@ -78,6 +100,8 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
             className="streaming-page-camera-feed-inner pos-rel overflow-hidden w-full h-full"
             style={{minHeight: 300}}
         >
+            <CalibrationReadinessBanner cameraIds={sortedCameraIds} />
+            <CalibrationSnapshotBanner cameraIds={sortedCameraIds} />
             <ReactGridLayout
                 className="streaming-page-camera-feed-item-container"
                 

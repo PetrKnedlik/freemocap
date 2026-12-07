@@ -354,24 +354,42 @@ const CalibrationModule = ({
         </div>
   
         <div className="stop-calibration flex flex-row flex-1 justify-content-space-between items-center w-full">
-          <ButtonSm
-            iconClass=""
-            text={
-              isStopping 
-                ? "Stopping..." 
-                : recordingStartTime 
-                  ? `Stop Recording & Calibrate ${formatElapsedTime(elapsedSeconds)}` 
-                  : "Stop Recording & Calibrate"
-            }
-            className="accent button min-w-full full-width-text-center"
-            onClick={() => {
-              setIsStopping(true);
-              dispatchStopCalibrationRecording();
-            }}
-            tooltip={true}
-            tooltipText="Stop Recording & Calibrate"
-            tooltipPosition="pos-top"
-          />
+          <div className="flex flex-row gap-1 w-full">
+            <div style={{flex: 4, minWidth: 0}}>
+              <ButtonSm
+                iconClass=""
+                text={
+                  isStopping
+                    ? "Stopping..."
+                    : recordingStartTime
+                      ? `Stop Recording & Calibrate ${formatElapsedTime(elapsedSeconds)}`
+                      : "Stop Recording & Calibrate"
+                }
+                className="accent button min-w-full full-width-text-center"
+                onClick={() => {
+                  setIsStopping(true);
+                  dispatchStopCalibrationRecording(true);
+                }}
+                tooltip={true}
+                tooltipText="Stop Recording & Calibrate"
+                tooltipPosition="pos-top"
+              />
+            </div>
+            <div style={{flex: 1, minWidth: 0}}>
+              <ButtonSm
+                iconClass=""
+                text="Cancel"
+                className="button min-w-full full-width-text-center"
+                onClick={() => {
+                  setIsStopping(true);
+                  dispatchStopCalibrationRecording(false);
+                }}
+                tooltip={true}
+                tooltipText="Stop without calibrating"
+                tooltipPosition="pos-top"
+              />
+            </div>
+          </div>
         </div>
       </div>
       </>

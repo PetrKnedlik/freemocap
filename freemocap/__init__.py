@@ -3,21 +3,45 @@
 __author__ = """Skelly FreeMoCap"""
 __email__ = "info@freemocap.org"
 __version__ = "v2.0.0-alpha.26"
-__description__ = "A free and open source markerless motion capture system for everyone 💀✨"
+__description__ = (
+    "A free and open source markerless motion capture system for everyone 💀✨"
+)
 
 __package_name__ = "freemocap"
 __repo_url__ = f"https://github.com/freemocap/{__package_name__}/"
 __repo_issues_url__ = f"{__repo_url__}issues"
 
 from beartype.claw import beartype_this_package
+
 beartype_this_package()
 
 import time
+
 tik = time.perf_counter()
 from skellylogs import configure_logging, LogLevels
 
-from freemocap.system.default_paths import get_log_file_path
+from freemocap.system.default_paths import get_default_freemocap_base_folder_path, get_log_file_path
+import skellyforge.system.default_paths as _skellyforge_paths
 
+_skellyforge_paths.get_default_skellyforge_base_folder_path = get_default_freemocap_base_folder_path
+
+
+def _drop_home_skellyforge_log() -> None:
+    import logging
+    import shutil
+    from pathlib import Path
+
+    home_folder = Path.home() / _skellyforge_paths.DEFAULT_SKELLYFORGE_BASE_FOLDER_NAME
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if isinstance(handler, logging.FileHandler) and Path(handler.baseFilename).is_relative_to(home_folder):
+            root.removeHandler(handler)
+            handler.close()
+    if home_folder.is_dir() and not any(p.is_file() and p.stat().st_size > 0 for p in home_folder.rglob("*")):
+        shutil.rmtree(home_folder, ignore_errors=True)
+
+
+_drop_home_skellyforge_log()
 
 LOG_LEVEL = LogLevels.TRACE
 configure_logging(level=LOG_LEVEL, log_file_path=get_log_file_path())
@@ -26,4 +50,5 @@ configure_logging(level=LOG_LEVEL, log_file_path=get_log_file_path())
 # instead of dying silently. Spawned workers re-import this package, so they inherit this too.
 # Near-zero steady-state overhead — handlers stay dormant until a fatal signal actually fires.
 import faulthandler
+
 faulthandler.enable()

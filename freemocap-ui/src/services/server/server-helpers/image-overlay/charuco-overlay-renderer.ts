@@ -11,6 +11,8 @@ import {
     CharucoPoint
 } from "@/services/server/server-helpers/image-overlay/charuco-types";
 
+const STATUS_HOLD_MS = 700;
+
 export class CharucoOverlayRenderer extends BaseOverlayRenderer {
     // Charuco-specific styles
     private readonly charucoStyle: DrawStyle = {
@@ -58,6 +60,10 @@ export class CharucoOverlayRenderer extends BaseOverlayRenderer {
     }
 
     private drawCharucoOverlay(observation: CharucoObservation): void {
+        if (observation.done) {
+            this.drawDone();
+            return;
+        }
         this.ctx.save();
 
         // Draw ArUco markers first (behind Charuco corners)
@@ -71,10 +77,72 @@ export class CharucoOverlayRenderer extends BaseOverlayRenderer {
             this.drawCharucoSegments(observation.charuco_corners);
         }
 
+        this.drawStatusFrame(observation);
+
         // Draw info overlay
         this.drawCharucoInfo(observation);
 
         this.ctx.restore();
+    }
+
+    private drawDone(): void {
+        const { width, height } = this.offscreenCanvas;
+        const size = Math.round(Math.min(width, height) * 0.12);
+        this.ctx.save();
+        this.ctx.font = `bold ${size}px sans-serif`;
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'top';
+        this.ctx.lineWidth = Math.max(3, size / 10);
+        this.ctx.strokeStyle = '#000000';
+        this.ctx.fillStyle = '#00FF00';
+        this.ctx.strokeText('DONE', width / 2, size / 2);
+        this.ctx.fillText('DONE', width / 2, size / 2);
+        this.ctx.restore();
+    }
+
+    private readonly lastSeen = new Map<string, { good: number; partial: number }>();
+
+    private statusColor(observation: CharucoObservation): string {
+        const { n_charuco_detected, n_charuco_total, n_aruco_detected } = observation.metadata;
+        const now = performance.now();
+        const seen = this.lastSeen.get(observation.camera_id) ?? { good: -Infinity, partial: -Infinity };
+        if (n_charuco_detected >= Math.max(1, n_charuco_total - 1)) seen.good = now;
+        else if (n_charuco_detected > 0 || n_aruco_detected > 0) seen.partial = now;
+        this.lastSeen.set(observation.camera_id, seen);
+        if (now - seen.good < STATUS_HOLD_MS) return '#00FF00';
+        if (now - seen.partial < STATUS_HOLD_MS) return '#FF9900';
+        return '#FF2222';
+    }
+
+    private drawStatusFrame(observation: CharucoObservation): void {
+        const color = this.statusColor(observation);
+        const { width, height } = this.offscreenCanvas;
+        const border = Math.round(Math.min(width, height) * 0.04);
+        this.ctx.strokeStyle = color;
+        this.ctx.lineWidth = border;
+        this.ctx.strokeRect(border / 2, border / 2, width - border, height - border);
+
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (const c of observation.charuco_corners) {
+            xs.push(c.x * this.scaleX);
+            ys.push(c.y * this.scaleY);
+        }
+        for (const m of observation.aruco_markers) {
+            for (const [x, y] of m.corners) {
+                xs.push(x * this.scaleX);
+                ys.push(y * this.scaleY);
+            }
+        }
+        const finite = (v: number) => Number.isFinite(v);
+        const fx = xs.filter(finite);
+        const fy = ys.filter(finite);
+        if (fx.length === 0 || fy.length === 0) return;
+        const pad = border;
+        const x0 = Math.min(...fx) - pad;
+        const y0 = Math.min(...fy) - pad;
+        this.ctx.lineWidth = Math.max(4, border / 2);
+        this.ctx.strokeRect(x0, y0, Math.max(...fx) + pad - x0, Math.max(...fy) + pad - y0);
     }
 
     private drawCharucoCorners(corners: CharucoPoint[]): void {
@@ -145,7 +213,7 @@ export class CharucoOverlayRenderer extends BaseOverlayRenderer {
         if (metadata.n_charuco_detected === 0 && metadata.n_aruco_detected === 0) {
             statusText = '⚠ NO BOARD DETECTED';
             statusColor = '#FF4444';
-        } else if (metadata.n_charuco_detected < 4) {
+        } else if (metadata.n_charuco_detected < Math.max(1, metadata.n_charuco_total - 1)) {
             statusText = '⚠ INSUFFICIENT CORNERS';
             statusColor = '#FFAA00';
         } else {

@@ -109,3 +109,10 @@ export function buildLayout(ids: string[], tiling: Tiling, gridCols: number): La
         minH: 1,
     }));
 }
+
+export function buildRowLayout(rows: string[][], gridCols: number): LayoutItem[] {
+    return rows.flatMap((ids, y) => {
+        const colSpan = Math.floor(gridCols / ids.length);
+        return ids.map((id, i) => ({i: id, x: i * colSpan, y, w: colSpan, h: 1, minW: 1, minH: 1}));
+    });
+}

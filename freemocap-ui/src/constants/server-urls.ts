@@ -79,6 +79,7 @@ class ServerUrls {
             // Calibration endpoints
             calibrationStartRecording: `${baseUrl}/freemocap/calibration/recording/start`,
             calibrationStopRecording: `${baseUrl}/freemocap/calibration/recording/stop`,
+            calibrationSnapshotCheck: `${baseUrl}/freemocap/calibration/snapshot/check`,
             calibrateRecording: `${baseUrl}/freemocap/calibration/recording/calibrate`,
             calibrationPyceresAvailability: `${baseUrl}/freemocap/calibration/solver-methods/pyceres-availability`,
 
@@ -103,6 +104,7 @@ class ServerUrls {
             blenderDetect: `${baseUrl}/freemocap/blender/detect`,
             blenderExport: `${baseUrl}/freemocap/blender/export`,
             blenderOpen: `${baseUrl}/freemocap/blender/open`,
+            blenderClips: `${baseUrl}/freemocap/blender/clips`,
 
             // Ffmpeg endpoints
             ffmpegDetect: `${baseUrl}/freemocap/ffmpeg/detect`,
