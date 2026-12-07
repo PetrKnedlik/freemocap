@@ -44,7 +44,7 @@ export interface RealtimePipelineConfig {
 
 export const defaultRealtimePipelineConfig: RealtimePipelineConfig = {
     camera_node_config: {
-        charuco_tracking_enabled: true,
+        charuco_tracking_enabled: false,
         skeleton_tracking_enabled: true,
         detector_type: "rtmpose",
         rtmpose_model_name: "rtmw-x-l_256x192",

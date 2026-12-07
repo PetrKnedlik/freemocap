@@ -5,7 +5,6 @@ import {
   PanelGroup,
   PanelResizeHandle,
 } from "react-resizable-panels";
-import { useLocation } from "react-router-dom";
 import { SidePanelContent } from "@/layout/content/SidePanelContent";
 import BottomPanelContent from "@/layout/content/BottomPanelContent";
 import { useMenuActions } from "@/hooks/useMenuActions";
@@ -15,8 +14,6 @@ import { MainNavTabs } from "@/components/ui-components/MainNavTabs";
 import { FloatingOnboarding } from "@/hooks/floatingOnboarding";
 import PromptTooltip from "@/components/ui-components/PromptTooltip";
 import { useServer } from "@/services/server/ServerContextProvider";
-import { useAppSelector } from "@/store";
-import { selectIsLoading } from "@/store/slices/cameras/cameras-selectors";
 import { useTutorial } from "@/components/tutorial";
 
 export const BasePanelLayout = ({
@@ -31,9 +28,7 @@ export const BasePanelLayout = ({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isBottomCollapsed, setIsBottomCollapsed] = useState(true);
 
-  const { isConnected, isFailed, connectedCameraIds } = useServer();
-  const location = useLocation();
-  const isCamerasLoading = useAppSelector(selectIsLoading);
+  const { isFailed } = useServer();
   // While a guided tour runs, hide the ad-hoc onboarding tooltips so the tour's
   // own bubble is the only thing pointing at a shared target (e.g. camera:connect-camera).
   const { isTourActive } = useTutorial();
@@ -76,35 +71,15 @@ export const BasePanelLayout = ({
         className="z-110i"
       >
         <PromptTooltip
-          className={isFailed ? "" : "loading"}
-          show={!isConnected && !isTourActive}
-          title={isFailed ? "Service Unavailable" : "Connecting..."}
-          text={isFailed
-            ? "Make sure you have the service running"
-            : "Websocket connecting, app functions will be available once connection is made"}
+          show={isFailed && !isTourActive}
+          title="Service Unavailable"
+          text="Make sure you have the service running"
           position="pos-bottom"
-          variant={isFailed ? "warning" : "default"}
+          variant="warning"
           onClose={() => {}}
         />
       </FloatingOnboarding>
 
-<FloatingOnboarding target='[data-onboarding="camera:connect-camera"]'>
-  <PromptTooltip
-    show={
-      isConnected &&                 // <-- wait for successful connection
-      !isFailed &&                   // <-- optional extra safety
-      location.pathname === "/streaming" &&
-      connectedCameraIds.length === 0 &&
-      !isCamerasLoading &&
-      !isTourActive                  // <-- tour owns the stage while it runs
-    }
-    title="Connect Cameras"
-    text="Make sure you have at least one camera plugged in, then hit Connect to start streaming."
-    position="pos-right"
-    variant="boarding"
-    onClose={() => {}}
-  />
-</FloatingOnboarding>
 
       <PanelGroup className="app-container flex-1" direction="vertical">
         {/* Top section (horizontal panels) */}

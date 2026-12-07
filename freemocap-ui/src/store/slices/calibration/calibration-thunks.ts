@@ -140,11 +140,11 @@ export const startCalibrationRecording = createAsyncThunk<
 
 export const stopCalibrationRecording = createAsyncThunk<
     { success: boolean; pipeline_id?: string; recording_name?: string; recording_path?: string },
-    void,
+    { process?: boolean } | void,
     { state: RootState; rejectValue: string }
 >(
     'calibration/stopRecording',
-    async (_, { getState, rejectWithValue, dispatch }) => {
+    async (args, { getState, rejectWithValue, dispatch }) => {
         try {
             const state = getState();
             const calibrationTaskConfig = state.calibration.config;
@@ -156,7 +156,7 @@ export const stopCalibrationRecording = createAsyncThunk<
             const response = await fetch(serverUrls.endpoints.calibrationStopRecording, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({calibrationTaskConfig}),
+                body: JSON.stringify({calibrationTaskConfig, process: args?.process ?? true}),
             });
 
             if (!response.ok) {

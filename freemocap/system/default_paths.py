@@ -1,4 +1,6 @@
+import json
 import os
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -16,28 +18,51 @@ LOG_FILE_FOLDER_NAME = "logs"
 TIMESTAMPS_FOLDER_NAME = "timestamps"
 
 # Emoji strings
-RED_X_EMOJI_STRING = "\U0000274C"
-DIZZY_EMOJI_STRING = "\U0001F4AB"
+RED_X_EMOJI_STRING = "\U0000274c"
+DIZZY_EMOJI_STRING = "\U0001f4ab"
 SPARKLES_EMOJI_STRING = "\U00002728"
-MAGNIFYING_GLASS_EMOJI_STRING = "\U0001F50D"
-CAMERA_WITH_FLASH_EMOJI_STRING = "\U0001F4F8"
-HAMMER_AND_WRENCH_EMOJI_STRING = "\U0001F6E0"
-CLOCKWISE_VERTICAL_ARROWS_EMOJI_STRING = "\U0001F503"
+MAGNIFYING_GLASS_EMOJI_STRING = "\U0001f50d"
+CAMERA_WITH_FLASH_EMOJI_STRING = "\U0001f4f8"
+HAMMER_AND_WRENCH_EMOJI_STRING = "\U0001f6e0"
+CLOCKWISE_VERTICAL_ARROWS_EMOJI_STRING = "\U0001f503"
 
 SESSION_START_TIME_FORMAT_STRING = "ISO6201 format timestamp with GMT offset in hours"
 
 FREEMOCAP_SVG_PATH = str(
-    Path(__file__).parent.parent.parent / "shared" / "freemocap-logo" / "freemocap-logo.svg")
+    Path(__file__).parent.parent.parent
+    / "shared"
+    / "freemocap-logo"
+    / "freemocap-logo.svg"
+)
 FREEMOCAP_FAVICON_ICO_PATH = str(
-    Path(__file__).parent.parent.parent / "shared" / "freemocap-logo" / "freemocap-favicon.ico")
+    Path(__file__).parent.parent.parent
+    / "shared"
+    / "freemocap-logo"
+    / "freemocap-favicon.ico"
+)
 
 
 def os_independent_home_dir() -> str:
     return str(Path.home())
 
 
+def electron_config_base_folder() -> str | None:
+    if sys.platform == "win32":
+        config_dir = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+    elif sys.platform == "darwin":
+        config_dir = Path.home() / "Library" / "Application Support"
+    else:
+        config_dir = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    config_path = config_dir / "freemocap" / "freemocap-config.json"
+    try:
+        stored = json.loads(config_path.read_text(encoding="utf-8")).get("baseDataFolder")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return stored if isinstance(stored, str) and stored.strip() else None
+
+
 def get_default_freemocap_base_folder_path() -> str:
-    override = os.environ.get(FREEMOCAP_BASE_FOLDER_ENV_VAR)
+    override = os.environ.get(FREEMOCAP_BASE_FOLDER_ENV_VAR) or electron_config_base_folder()
     if override:
         return str(Path(override))
     return str(Path(os_independent_home_dir()) / DEFAULT_FREEMOCAP_BASE_FOLDER_NAME)
@@ -46,17 +71,25 @@ def get_default_freemocap_base_folder_path() -> str:
 def get_default_freemocap_recordings_path() -> str:
     return str(Path(get_default_freemocap_base_folder_path()) / "recordings")
 
-FREEMOCAP_TEST_DATA_PATH = str(Path(get_default_freemocap_recordings_path()) / "freemocap_test_data")
+
+FREEMOCAP_TEST_DATA_PATH = str(
+    Path(get_default_freemocap_recordings_path()) / "freemocap_test_data"
+)
+
 
 def get_default_recording_folder_path(tag: str = "") -> str:
-    return str(Path(get_default_freemocap_base_folder_path()) / "recordings" / default_recording_name(string_tag=tag))
-
-
+    return str(
+        Path(get_default_freemocap_base_folder_path())
+        / "recordings"
+        / default_recording_name(string_tag=tag)
+    )
 
 
 def get_log_file_path() -> str:
     log_folder_path = (
-            Path(get_default_freemocap_base_folder_path()) / LOGS_INFO_AND_SETTINGS_FOLDER_NAME / LOG_FILE_FOLDER_NAME
+        Path(get_default_freemocap_base_folder_path())
+        / LOGS_INFO_AND_SETTINGS_FOLDER_NAME
+        / LOG_FILE_FOLDER_NAME
     )
     log_folder_path.mkdir(exist_ok=True, parents=True)
     log_file_path = log_folder_path / create_log_file_name()
@@ -73,7 +106,9 @@ def create_log_file_name() -> str:
     return "log_" + get_iso6201_time_string() + ".log"
 
 
-def get_iso6201_time_string(timespec: str = "milliseconds", make_filename_friendly: bool = True) -> str:
+def get_iso6201_time_string(
+    timespec: str = "milliseconds", make_filename_friendly: bool = True
+) -> str:
     iso6201_timestamp = datetime.now().isoformat(timespec=timespec)
     gmt_offset_string = f"_gmt{get_gmt_offset_string()}"
     iso6201_timestamp_w_gmt = iso6201_timestamp + gmt_offset_string

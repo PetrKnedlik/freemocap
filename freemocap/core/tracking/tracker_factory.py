@@ -6,16 +6,19 @@ registration), config construction, and session creation live in one place.
 All other modules should import from here rather than calling Tracker.create()
 directly, so the registry-side-effect imports are guaranteed to have run.
 """
+
 from __future__ import annotations
 
 import logging
 import threading
 from pathlib import Path
 
-import skellytracker.core.detectors.keypoint_detectors.charuco    # noqa: F401 (registry)
+import skellytracker.core.detectors.keypoint_detectors.charuco  # noqa: F401 (registry)
+import freemocap.core.tracking.robust_charuco_detector  # noqa: F401 (registry)
+import freemocap.core.tracking.model_cache_paths  # noqa: F401 (cache dirs)
 import skellytracker.core.detectors.keypoint_detectors.mediapipe  # noqa: F401 (registry)
-import skellytracker.core.detectors.keypoint_detectors.rtmpose    # noqa: F401 (registry)
-import skellytracker.core.detectors.object_detectors.yolox        # noqa: F401 (registry)
+import skellytracker.core.detectors.keypoint_detectors.rtmpose  # noqa: F401 (registry)
+import skellytracker.core.detectors.object_detectors.yolox  # noqa: F401 (registry)
 
 from skellytracker.core import (
     DetectionStageConfig,
@@ -63,7 +66,9 @@ logger = logging.getLogger(__name__)
 _onnx_session_build_lock = threading.Lock()
 
 
-def build_charuco_tracker(board_def: CharucoBoardDefinition) -> tuple[Tracker, CpuSession]:
+def build_charuco_tracker(
+    board_def: CharucoBoardDefinition,
+) -> tuple[Tracker, CpuSession]:
     """Build a charuco board tracker backed by a CpuSession.
 
     Returns both the Tracker and the underlying CpuSession so the caller can
@@ -313,7 +318,9 @@ def build_mediapipe_tracker_config(
                         tracking_confidence=tracking_confidence,
                     ),
                 ],
-                keypoint_reset_policy=KeypointResetPolicyConfig(max_consecutive_misses=10),
+                keypoint_reset_policy=KeypointResetPolicyConfig(
+                    max_consecutive_misses=10
+                ),
             )
         ]
     )

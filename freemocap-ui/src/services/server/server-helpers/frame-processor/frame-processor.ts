@@ -46,6 +46,7 @@ type DecodeWorkerMessage = DecodeResultMessage | DecodeErrorMessage;
 
 export class FrameProcessor {
     private lastFrameTime: Map<string, number> = new Map();
+    private readonly frameSizes = new Map<string, {width: number; height: number}>();
     private currentFps: Map<string, number> = new Map();
 
     private worker: Worker;
@@ -118,6 +119,7 @@ export class FrameProcessor {
                 this.currentFps.set(frame.cameraId, fps);
             }
             this.lastFrameTime.set(frame.cameraId, now);
+            this.frameSizes.set(frame.cameraId, {width: frame.width, height: frame.height});
         }
 
         pending.resolve({ frames, cameraIds, frameNumbers });
@@ -132,6 +134,10 @@ export class FrameProcessor {
             // After this, `data` is detached on the main thread.
             this.worker.postMessage({ type: 'decode', payload: data, requestId }, [data]);
         });
+    }
+
+    public getFrameSize(cameraId: string): {width: number; height: number} | null {
+        return this.frameSizes.get(cameraId) ?? null;
     }
 
     public getFps(cameraId: string): number | null {

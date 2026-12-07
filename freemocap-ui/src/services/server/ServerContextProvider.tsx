@@ -30,6 +30,8 @@ import {
     KeypointsFrame,
 } from "@/components/viewport3d/KeypointsSourceContext";
 import {store} from "@/store";
+import type {CharucoObservation} from "@/services/server/server-helpers/image-overlay/charuco-types";
+import {trackLiveReadiness} from "@/services/server/server-helpers/image-overlay/calibration-readiness";
 import {pipelineProgressUpdated, PipelinePhase, PipelineType} from "@/store/slices/pipelines";
 import {serverStateReceived, wsConnectionChanged, serverDisconnected} from "@/store/slices/connection/connection-slice";
 import type {AppStateMessage} from "@/store/slices/connection/connection-types";
@@ -90,6 +92,7 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({childr
     const centerOfMassSubscribersRef = useRef<Set<(point: Point3d | null) => void>>(new Set());
     const xcomSubscribersRef = useRef<Set<(point: Point3d | null) => void>>(new Set());
     const bodyKinematicsSubscribersRef = useRef<Set<(bk: BodyKinematics | null) => void>>(new Set());
+    const charucoSubscribersRef = useRef<Set<(overlays: Record<string, CharucoObservation>) => void>>(new Set());
 
     // Holds the latest binary payload received from the WebSocket.
     const pendingPayloadRef = useRef<ArrayBuffer | null>(null);
@@ -244,11 +247,16 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({childr
         };
 
         const dispatchJsonPayload = (payload: FrontendPayloadMessage): void => {
-            if (payload.charuco_overlays || payload.skeleton_overlays) {
+            const charucoOverlays = payload.charuco_overlays ? trackLiveReadiness(payload.charuco_overlays) : payload.charuco_overlays;
+            if (charucoOverlays || payload.skeleton_overlays) {
                 canvasManagerRef.current?.updateOverlays(
-                    payload.charuco_overlays,
+                    charucoOverlays,
                     payload.skeleton_overlays,
                 );
+            }
+
+            if (payload.charuco_overlays) {
+                for (const cb of charucoSubscribersRef.current) cb(payload.charuco_overlays);
             }
 
             if (payload.center_of_mass) {
@@ -521,6 +529,10 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({childr
         canvasManagerRef.current?.setCanvasForCamera(cameraId, canvas);
     }, []);
 
+    const getFrameSize = useCallback((cameraId: string): {width: number; height: number} | null => {
+        return frameProcessorRef.current?.getFrameSize(cameraId) ?? null;
+    }, []);
+
     const getFps = useCallback((cameraId: string): number | null => {
         return frameProcessorRef.current?.getFps(cameraId) ?? null;
     }, []);
@@ -545,6 +557,11 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({childr
     const subscribeToSkeleton = useCallback((cb: KeypointsCallback): () => void => {
         skeletonSubscribersRef.current.add(cb);
         return () => { skeletonSubscribersRef.current.delete(cb); };
+    }, []);
+
+    const subscribeToCharuco = useCallback((cb: (overlays: Record<string, CharucoObservation>) => void): () => void => {
+        charucoSubscribersRef.current.add(cb);
+        return () => { charucoSubscribersRef.current.delete(cb); };
     }, []);
 
     const subscribeToCenterOfMass = useCallback((cb: (point: Point3d | null) => void): () => void => {
@@ -616,13 +633,15 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({childr
         subscribeToCenterOfMass,
         subscribeToXcom,
         subscribeToBodyKinematics,
+        subscribeToCharuco,
+        getFrameSize,
         getLatestKeypoints,
         getLatestSkeleton,
         setOverlayVisibility,
         trackerSchemas,
         activeTrackerId,
         getActiveSchema,
-    }), [isConnected, isFailed, connectedCameraIds, trackerSchemas, activeTrackerId, connect, disconnect, sendWebsocketMessage, setCanvasForCamera, getFps, getServerFps, getFramerateStore, getLogStore, updateServerConnection, subscribeToKeypoints, subscribeToSkeleton, subscribeToCenterOfMass, subscribeToXcom, subscribeToBodyKinematics, getLatestKeypoints, getLatestSkeleton, setOverlayVisibility, getActiveSchema]);
+    }), [isConnected, isFailed, connectedCameraIds, trackerSchemas, activeTrackerId, connect, disconnect, sendWebsocketMessage, setCanvasForCamera, getFps, getServerFps, getFramerateStore, getLogStore, updateServerConnection, subscribeToKeypoints, subscribeToSkeleton, subscribeToCenterOfMass, subscribeToXcom, subscribeToBodyKinematics, subscribeToCharuco, getFrameSize, getLatestKeypoints, getLatestSkeleton, setOverlayVisibility, getActiveSchema]);
 
     return (
         <ServerContext.Provider value={contextValue}>

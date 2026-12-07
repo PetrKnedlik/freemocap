@@ -9,6 +9,7 @@ interface StartStopButtonProps {
     recordingStartTime: number | null;
     disabled: boolean;
     onClick: () => void;
+    onCancel?: () => void;
     tooltipText?: string;
 }
 
@@ -24,7 +25,7 @@ const formatDuration = (seconds: number): string => {
 };
 
 export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
-    isRecording, isPending, countdown, recordingStartTime, disabled, onClick, tooltipText,
+    isRecording, isPending, countdown, recordingStartTime, disabled, onClick, onCancel, tooltipText,
 }) => {
     const [recordingDuration, setRecordingDuration] = useState<number>(0);
     const {t} = useTranslation();
@@ -79,6 +80,22 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
             )}
         </button>
     );
+
+    if (isRecording && !isPending && onCancel) {
+        return (
+            <div className="flex flex-row flex-1 gap-1 w-full">
+                <div className="flex" style={{flex: 4, minWidth: 0}}>{buttonEl}</div>
+                <button
+                    className="button sm br-1 flex items-center justify-center"
+                    style={{flex: 1, minWidth: 0}}
+                    onClick={onCancel}
+                    title="Stop without processing"
+                >
+                    <p className="text bg text-white">Cancel</p>
+                </button>
+            </div>
+        );
+    }
 
     if (isDisabled && tooltipText) {
         return (
