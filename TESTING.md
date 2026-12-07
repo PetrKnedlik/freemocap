@@ -99,16 +99,6 @@ npm test                   # Run once
 npm run test:watch         # Watch mode (re-runs on save)
 ```
 
-### Nox (CI / multi-Python)
-
-```bash
-nox -s test          # Backend on Python 3.11 + 3.12
-nox -s test_sync     # Just sync tests on 3.12
-nox -s test_ui       # Frontend (requires npm on PATH)
-nox -s test_all      # Backend + frontend on 3.12
-nox -s coverage      # Backend with coverage report
-```
-
 ## Available poe tasks
 
 Run `uv run poe --help` for the full list. Testing tasks:
