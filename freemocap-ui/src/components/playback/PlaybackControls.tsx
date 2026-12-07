@@ -8,6 +8,7 @@ import PromptTooltip from "@/components/ui-components/PromptTooltip";
 import SubactionHeader from "@/components/ui-components/SubactionHeader";
 import ToggleComponent from "@/components/ui-components/ToggleComponent";
 import { useDismissibleTooltip } from "@/hooks/useDismissibleTooltip";
+import type { ClipBand } from "./ClipPanel";
 
 interface PlaybackControlsProps {
     isPlaying: boolean;
@@ -32,6 +33,7 @@ interface PlaybackControlsProps {
     availableSources?: Record<string, { available: boolean; valid: boolean }> | null;
     selectedSource?: string | null;
     onSourceChange?: (source: string) => void;
+    clipBands?: ClipBand[];
 }
 
 const PLAYBACK_RATES = [0.1, 0.25, 0.5, 1, 1.5, 2, 4, 8];
@@ -74,6 +76,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
     availableSources,
     selectedSource,
     onSourceChange,
+    clipBands = [],
 }) => {
     const { t } = useTranslation();
 
@@ -167,6 +170,22 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
                         onMouseUp={(e) => onSeekCommit(Number(e.currentTarget.value))}
                         onTouchEnd={(e) => onSeekCommit(Number(e.currentTarget.value))}
                     />
+
+                    {totalFrames > 1 && clipBands.map((b, i) => (
+                        <div
+                            key={i}
+                            className="pos-abs"
+                            style={{
+                                top: 0,
+                                bottom: 0,
+                                left: `${(b.start / (totalFrames - 1)) * 100}%`,
+                                width: `${(Math.max(b.end - b.start, 1) / (totalFrames - 1)) * 100}%`,
+                                background: b.color,
+                                pointerEvents: "none",
+                                zIndex: 1,
+                            }}
+                        />
+                    ))}
 
                     <div className="playback-timeline-frame-counter pos-abs z-2 text-white gap-3 flex flex-row items-center">
                         Frame {currentFrame} / {totalFrames}

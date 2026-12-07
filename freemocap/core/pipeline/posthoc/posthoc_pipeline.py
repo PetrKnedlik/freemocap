@@ -9,6 +9,7 @@ The pipeline is parameterized by:
 The pipeline self-terminates when processing is complete. All processes exit
 naturally when their work is done.
 """
+
 import logging
 import multiprocessing
 import uuid
@@ -26,8 +27,10 @@ from freemocap.core.pipeline.abcs.pipeline_ipc import PipelineIPC
 from skellycam.core.types.type_overloads import CameraIdString
 
 from freemocap.core.pipeline.posthoc.pipeline_phases import PosthocPipelineType
-from freemocap.core.pipeline.posthoc.posthoc_aggregation_node import PosthocAggregationNode, \
-    PosthocAggregationNodeTaskFn
+from freemocap.core.pipeline.posthoc.posthoc_aggregation_node import (
+    PosthocAggregationNode,
+    PosthocAggregationNodeTaskFn,
+)
 from freemocap.core.pipeline.posthoc.video_group_helper import VideoGroupHelper
 from freemocap.core.pipeline.posthoc.video_node import VideoNode
 from freemocap.core.types.type_overloads import PipelineIdString
@@ -45,6 +48,7 @@ class PosthocPipeline(PipelineABC):
     Self-terminates when processing is complete. Check .alive to see if it's
     still running, or subscribe to PosthocProgressTopic for status updates.
     """
+
     id: PipelineIdString
     pipeline_type: PosthocPipelineType
     recording_info: RecordingInfo
@@ -62,7 +66,9 @@ class PosthocPipeline(PipelineABC):
     # leave a bar stuck, because each node's latest (incl. terminal COMPLETE/
     # FAILED) state keeps being re-asserted until the pipeline is evicted. The
     # frontend dedupes identical (phase, progress) per id, so repeats are free.
-    _latest_progress_by_id: dict[str, PipelineProgressMessage] = field(default_factory=dict)
+    _latest_progress_by_id: dict[str, PipelineProgressMessage] = field(
+        default_factory=dict
+    )
 
     @property
     def alive(self) -> bool:
@@ -86,7 +92,7 @@ class PosthocPipeline(PipelineABC):
         pipeline_type: PosthocPipelineType,
         worker_registry: WorkerRegistry,
         global_kill_flag: Synchronized,
-        save_annotated_video: bool = True,
+        save_annotated_video: bool = False,
         execution_provider: ExecutionProviderName | None = None,
     ) -> "PosthocPipeline":
         """
@@ -161,8 +167,6 @@ class PosthocPipeline(PipelineABC):
             pubsub=pubsub,
         )
 
-
-
     def start(self) -> None:
         """Start all video nodes then the aggregation node."""
         if self.started:
@@ -177,7 +181,6 @@ class PosthocPipeline(PipelineABC):
         nodes = list(self.video_nodes.values())
         for i, node in enumerate(nodes):
             node.start()
-
 
         self.aggregation_node.start()
         logger.info(f"PosthocPipeline [{self.id}] — all workers started")
