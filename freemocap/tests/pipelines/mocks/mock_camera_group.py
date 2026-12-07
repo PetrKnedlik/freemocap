@@ -16,6 +16,7 @@ path. (Camera capture itself is trusted and not under test here.)
 constructed via ``object.__new__`` to bypass the heavy (beartyped) dataclass
 ``__init__`` — we set only the attributes the realtime pipeline actually reads.
 """
+
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,7 +26,9 @@ from skellycam.core.camera.config.camera_config import CameraConfig, CameraConfi
 from skellycam.core.camera.config.image_resolution import ImageResolution
 from skellycam.core.camera.config.image_rotation_types import RotationTypes
 from skellycam.core.camera_group.camera_group import CameraGroup
-from skellycam.core.ipc.shared_memory.camera_group_shared_memory import CameraGroupSharedMemory
+from skellycam.core.ipc.shared_memory.camera_group_shared_memory import (
+    CameraGroupSharedMemory,
+)
 from skellycam.core.timestamps.timebase_mapping import TimebaseMapping
 from skellycam.core.types.frame_dtype_factories import create_frame_dtype
 from skellycam.core.types.type_overloads import CameraIdString
@@ -60,6 +63,7 @@ class _MockCameraGroupIPC:
     ``CameraGroup.id`` reads ``ipc.group_id``; ``RealtimePipeline.create`` reads
     ``ipc.global_kill_flag``. Those two are the entire surface we need.
     """
+
     global_kill_flag: object
     group_id: str
 
@@ -71,7 +75,9 @@ class MockCameraGroup(CameraGroup):
     def create(cls, *, synchronized_videos_dir, global_kill_flag) -> "MockCameraGroup":
         paths = sorted(str(p) for p in Path(synchronized_videos_dir).glob("*.mp4"))
         if not paths:
-            raise FileNotFoundError(f"No .mp4 videos found in {synchronized_videos_dir}")
+            raise FileNotFoundError(
+                f"No .mp4 videos found in {synchronized_videos_dir}"
+            )
         # close_videos=False: we need the VideoHelpers to stay open for frame reads.
         video_group = VideoGroupHelper.from_video_paths(paths, close_videos=False)
         configs = build_camera_configs_from_videos(video_group)
@@ -91,7 +97,7 @@ class MockCameraGroup(CameraGroup):
         self.configs = configs
         self.cameras = None  # unused: realtime create/start/driver never touch it
         self.shm = shm
-        self.started = True  # so RealtimePipeline.start() skips camera_group.start()
+        self.started = True  # RealtimePipeline.start() requires a started group
         self._audio_recorder = None
         # mock-only state
         self._video_group = video_group
@@ -122,7 +128,9 @@ class MockCameraGroup(CameraGroup):
             config = self.configs[camera_id]
             rec = np.recarray(1, dtype=create_frame_dtype(config))
             rec.frame_metadata.camera_info = config.to_frame_camera_info()[0]
-            rec.frame_metadata.timebase_mapping = self._timebase_mapping.to_numpy_record_array()[0]
+            rec.frame_metadata.timebase_mapping = (
+                self._timebase_mapping.to_numpy_record_array()[0]
+            )
             self._frame_recarrays[camera_id] = rec
         return rec
 
@@ -149,7 +157,9 @@ class MockCameraGroup(CameraGroup):
             rec.frame_metadata.timestamps.post_frame_grab_ns[0] = now_ns
             rec.frame_metadata.timestamps.pre_copy_to_camera_shm_ns[0] = now_ns
             rec.frame_metadata.timestamps.post_copy_to_camera_shm_ns[0] = now_ns
-            self.shm.camera_shms[camera_id].put_frame(frame_rec_array=rec, overwrite=True)
+            self.shm.camera_shms[camera_id].put_frame(
+                frame_rec_array=rec, overwrite=True
+            )
 
     def close(self) -> None:
         try:

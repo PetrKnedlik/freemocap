@@ -10,7 +10,9 @@ BlenderModelFormat = Literal["fbx", "bvh"]
 # Rest pose the addon builds the armature in.
 ArmatureRestPose = Literal["tpose", "apose"]
 
-DEFAULT_BLENDER_MODEL_FORMATS: list[BlenderModelFormat] = ["fbx", "bvh"]
+DEFAULT_BLENDER_MODEL_FORMATS: list[BlenderModelFormat] = []
+
+FingerKeys = Literal["all", "three", "none"]
 DEFAULT_ARMATURE_REST_POSE: ArmatureRestPose = "tpose"
 
 
@@ -56,5 +58,30 @@ class BlenderExportConfig(BaseModel):
         description=(
             "If True, run the addon's hand/finger marker range-of-motion limit before the "
             "scene is set up. Off by default because it rewrites the marker positions."
+        ),
+    )
+    smoothing_hz: float = Field(
+        default=0.0,
+        ge=0.0,
+        alias="smoothingHz",
+        description=(
+            "Low-pass cutoff in Hz applied to the rig's baked action (zero-phase Gaussian). "
+            "0 = off; the mocap processing filter has already run."
+        ),
+    )
+    key_tolerance: float = Field(
+        default=2.0,
+        ge=0.0,
+        alias="keyTolerance",
+        description=(
+            "Max error kept when thinning the rig's keys: degrees for rotations, centimeters "
+            "for locations. 0 = a key on every frame. Keys are Bezier, auto-clamped."
+        ),
+    )
+    fingers: FingerKeys = Field(
+        default="three",
+        description=(
+            "Finger bones that get keys: 'all', 'three' (thumb, index, middle; ring and pinky "
+            "stay at rest) or 'none' (hands only)."
         ),
     )

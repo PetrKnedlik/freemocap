@@ -1,14 +1,20 @@
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import toml
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 from freemocap.core.tasks.calibration.shared.camera_intrinsics import CameraIntrinsics
 from freemocap.core.tasks.calibration.shared.camera_extrinsics import CameraExtrinsics
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
 from freemocap.utilities.toml_mixin import TomlMixin, numpy_to_python
 from pydantic import BaseModel, ConfigDict
 from skellycam.core.types.type_overloads import CameraIdString, CameraIndexInt
+
+if TYPE_CHECKING:
+    from freemocap.core.tasks.triangulation.triangulator import Triangulator
 
 
 class CalibrationResult(BaseModel, TomlMixin):
@@ -77,9 +83,9 @@ class CalibrationResult(BaseModel, TomlMixin):
     # ---- Anipose-compatible TOML (same as existing) ----
 
     def dump_anipose_toml(
-            self,
-            path: Path,
-            metadata: dict | None = None,
+        self,
+        path: Path,
+        metadata: dict | None = None,
     ) -> None:
         """Write anipose-compatible TOML."""
         cameras_dict: dict[str, object] = {}
@@ -141,7 +147,9 @@ class CalibrationResult(BaseModel, TomlMixin):
 
             K = np.array(d["matrix"], dtype=np.float64)
             if K.shape != (3, 3):
-                raise ValueError(f"Camera '{key}': matrix shape {K.shape}, expected (3, 3)")
+                raise ValueError(
+                    f"Camera '{key}': matrix shape {K.shape}, expected (3, 3)"
+                )
 
             dist = np.array(d["distortions"], dtype=np.float64).ravel()
 
@@ -160,8 +168,12 @@ class CalibrationResult(BaseModel, TomlMixin):
             tvec = np.array(d["translation"], dtype=np.float64).ravel()
             extrinsics = CameraExtrinsics.from_rodrigues(rvec=rvec, tvec=tvec)
 
-            world_position = np.array(d.get("world_position", [0.0, 0.0, 0.0]), dtype=np.float64)
-            world_orientation = np.array(d.get("world_orientation", np.eye(3).tolist()), dtype=np.float64)
+            world_position = np.array(
+                d.get("world_position", [0.0, 0.0, 0.0]), dtype=np.float64
+            )
+            world_orientation = np.array(
+                d.get("world_orientation", np.eye(3).tolist()), dtype=np.float64
+            )
 
             camera_id = d.get("id", None)
             if camera_id is None:
@@ -170,7 +182,9 @@ class CalibrationResult(BaseModel, TomlMixin):
             cameras.append(
                 CameraModel(
                     id=CameraIdString(camera_id),
-                    index=CameraIndexInt(d.get("index", len(cameras))), #If indicies not specified, default to list order
+                    index=CameraIndexInt(
+                        d.get("index", len(cameras))
+                    ),  # If indicies not specified, default to list order
                     image_size=size,
                     intrinsics=intrinsics,
                     extrinsics=extrinsics,
@@ -183,13 +197,18 @@ class CalibrationResult(BaseModel, TomlMixin):
             raise ValueError(f"No cameras found in {path}")
 
         import cv2 as _cv2
+
         board_meta = metadata.get("board", {})
         # Backward compat: old TOMLs stored marker_bits + dict_size; new ones store aruco_dictionary_enum directly.
         _legacy_aruco_dicts = {
-            (4, 50): _cv2.aruco.DICT_4X4_50, (4, 100): _cv2.aruco.DICT_4X4_100,
-            (4, 250): _cv2.aruco.DICT_4X4_250, (4, 1000): _cv2.aruco.DICT_4X4_1000,
-            (5, 50): _cv2.aruco.DICT_5X5_50, (5, 100): _cv2.aruco.DICT_5X5_100,
-            (5, 250): _cv2.aruco.DICT_5X5_250, (5, 1000): _cv2.aruco.DICT_5X5_1000,
+            (4, 50): _cv2.aruco.DICT_4X4_50,
+            (4, 100): _cv2.aruco.DICT_4X4_100,
+            (4, 250): _cv2.aruco.DICT_4X4_250,
+            (4, 1000): _cv2.aruco.DICT_4X4_1000,
+            (5, 50): _cv2.aruco.DICT_5X5_50,
+            (5, 100): _cv2.aruco.DICT_5X5_100,
+            (5, 250): _cv2.aruco.DICT_5X5_250,
+            (5, 1000): _cv2.aruco.DICT_5X5_1000,
         }
         if "aruco_dictionary_enum" in board_meta:
             aruco_dict_enum = int(board_meta["aruco_dictionary_enum"])

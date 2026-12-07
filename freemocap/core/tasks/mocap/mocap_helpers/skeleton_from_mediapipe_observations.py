@@ -1,4 +1,3 @@
-
 import logging
 from pathlib import Path
 
@@ -6,24 +5,39 @@ import numpy as np
 from skellyforge.data_models.trajectory_3d import Trajectory3d
 from skellyforge.post_processing.filters.apply_filter import filter_trajectory
 from skellyforge.post_processing.filters.filter_config import FilterConfig
-from skellyforge.post_processing.interpolation.apply_interpolation import interpolate_trajectory
-from skellyforge.post_processing.interpolation.interpolation_config import InterpolationConfig
+from skellyforge.post_processing.interpolation.apply_interpolation import (
+    interpolate_trajectory,
+)
+from skellyforge.post_processing.interpolation.interpolation_config import (
+    InterpolationConfig,
+)
 from skellyforge.skellymodels.managers.human import Human
+from skellyforge.skellymodels.models.tracking_model_info import (
+    MediapipeModelInfo,
+    ModelInfo,
+)
 
 
 from freemocap.core.tasks.calibration.shared.calibration_result import CalibrationResult
-from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
+from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+    TriangulationConfig,
+)
 from freemocap.core.tracking.observation_buffer import ObservationBuffer
 from skellycam.core.types.type_overloads import CameraIdString
 
-from freemocap.core.tasks.triangulation.helpers.project_single_camera import project_2d_batch_to_3d
+from freemocap.core.tasks.mocap.mocap_helpers.rtmpose_to_mediapipe import (
+    rtmpose_to_mediapipe,
+)
+from freemocap.core.tasks.triangulation.helpers.project_single_camera import (
+    project_2d_batch_to_3d,
+)
 from freemocap.core.tasks.triangulation.triangulator import Triangulator
 
 logger = logging.getLogger(__name__)
 
 
 def skeleton_from_mediapipe_observation_recorders(
-    detector:str,
+    detector: str,
     observation_recorders: dict[CameraIdString, ObservationBuffer],
     path_to_calibration_toml: Path | str | None,
     path_to_output_data_folder: Path | str,
@@ -53,16 +67,21 @@ def skeleton_from_mediapipe_observation_recorders(
     data2d_by_camera: dict[CameraIdString, np.ndarray] = {}
     for camera_id, buf in observation_recorders.items():
         data2d_fr_id_xyc = buf.to_keypoints_array().copy()
-        logger.info(f"Processing camera ID: {camera_id} with 2D data shape: {data2d_fr_id_xyc.shape}")
+        logger.info(
+            f"Processing camera ID: {camera_id} with 2D data shape: {data2d_fr_id_xyc.shape}"
+        )
         data2d_by_camera[camera_id] = data2d_fr_id_xyc[..., :2]
 
     camera_ids = list(data2d_by_camera.keys())
 
+    calibration: CalibrationResult | None = None
     if len(camera_ids) == 1:
         data2d = data2d_by_camera[camera_ids[0]]
         result = project_2d_batch_to_3d(data2d=data2d)
     else:
-        calibration = CalibrationResult.load_anipose_toml(Path(path_to_calibration_toml))
+        calibration = CalibrationResult.load_anipose_toml(
+            Path(path_to_calibration_toml)
+        )
         triangulator = Triangulator.from_calibration_for_cameras(
             calibration=calibration,
             camera_ids=camera_ids,
@@ -75,7 +94,7 @@ def skeleton_from_mediapipe_observation_recorders(
 
     # Persist per-camera weights as a sibling NPY (only useful when outlier rejection is on,
     # but always written so downstream can read consistently).
-    #TODO - Make this less dumb and sloppy
+    # TODO - Make this less dumb and sloppy
     np.save(
         Path(path_to_output_data_folder) / "per_camera_weights.npy",
         result.per_camera_weights,
@@ -95,7 +114,9 @@ def skeleton_from_mediapipe_observation_recorders(
         config=interp_config,
     )
 
-    logger.info(f"Filtering trajectory with config: {filter_config.model_dump_json(indent=2)}")
+    logger.info(
+        f"Filtering trajectory with config: {filter_config.model_dump_json(indent=2)}"
+    )
     filtered_trajectory_3d: Trajectory3d = filter_trajectory(
         trajectory=interpolated_trajectory_3d,
         config=filter_config,
@@ -103,31 +124,86 @@ def skeleton_from_mediapipe_observation_recorders(
 
     match detector:
         case "mediapipe":
-            from skellyforge.skellymodels.models.tracking_model_info import MediapipeModelInfo
+            from skellyforge.skellymodels.models.tracking_model_info import (
+                MediapipeModelInfo,
+            )
+
             model_info = MediapipeModelInfo()
         case "rtmpose":
-            from skellyforge.skellymodels.models.tracking_model_info import RTMPoseModelInfo
+            from skellyforge.skellymodels.models.tracking_model_info import (
+                RTMPoseModelInfo,
+            )
+
             model_info = RTMPoseModelInfo()
         case _:
             raise ValueError(f"Unknown detector: {detector}")
 
+    put_on_ground = len(camera_ids) > 1 and not calibration.groundplane_aligned
+    skeleton = _build_skeleton(
+        model_info=model_info,
+        xyz=filtered_trajectory_3d.triangulated_data,
+        reprojection_error=filtered_trajectory_3d.reprojection_error,
+        put_on_ground=put_on_ground,
+    )
+
+    skeleton.save_out_numpy_data(path_to_output_data_folder)
+    skeleton.save_out_csv_data(path_to_output_data_folder)
+    skeleton.save_out_all_data_csv(path_to_output_data_folder)
+    skeleton.save_out_all_data_parquet(path_to_output_data_folder)
+    skeleton.save_out_all_xyz_numpy_data(path_to_output_data_folder)
+
+    if detector == "rtmpose":
+        save_mediapipe_layout_skeleton(
+            rtmpose_xyz=filtered_trajectory_3d.triangulated_data,
+            rtmpose_reprojection_error=filtered_trajectory_3d.reprojection_error,
+            put_on_ground=put_on_ground,
+            path_to_output_data_folder=path_to_output_data_folder,
+        )
+
+    return skeleton
+
+
+def save_mediapipe_layout_skeleton(
+    rtmpose_xyz: np.ndarray,
+    rtmpose_reprojection_error: np.ndarray,
+    put_on_ground: bool,
+    path_to_output_data_folder: Path | str,
+) -> Human:
+    skeleton = _build_skeleton(
+        model_info=MediapipeModelInfo(),
+        xyz=rtmpose_to_mediapipe(rtmpose_xyz),
+        reprojection_error=rtmpose_to_mediapipe(rtmpose_reprojection_error),
+        put_on_ground=put_on_ground,
+    )
+    skeleton.save_out_numpy_data(path_to_output_data_folder)
+    skeleton.save_out_csv_data(path_to_output_data_folder)
+    return skeleton
+
+
+def _build_skeleton(
+    model_info: ModelInfo,
+    xyz: np.ndarray,
+    reprojection_error: np.ndarray,
+    put_on_ground: bool,
+) -> Human:
     skeleton: Human = Human.from_tracked_points_numpy_array(
         name="human",
         model_info=model_info,
-        tracked_points_numpy_array=filtered_trajectory_3d.triangulated_data,
+        tracked_points_numpy_array=xyz,
     )
 
     skeleton.add_reprojection_error_numpy(
-    reprojection_error_data=filtered_trajectory_3d.reprojection_error,
+        reprojection_error_data=reprojection_error,
     )
 
-    print("DETECTOR: ", detector)
-    print("MODEL INFO: ", model_info)
-    print(f"SKELETON: {skeleton}")
+    logger.debug(f"Model info: {model_info}")
+    logger.debug(f"Skeleton: {skeleton}")
 
-    if len(camera_ids) > 1 and not calibration.groundplane_aligned:
+    if put_on_ground:
         try:
-            logger.debug("Groundplane undefined in calibration - aligning to skeleton feet")
+            logger.debug(
+                "Groundplane undefined in calibration - aligning to skeleton feet"
+            )
             skeleton.put_skeleton_on_ground()
         except Exception as e:
             logger.warning(f"Could not put skeleton on ground: {e}")
@@ -138,11 +214,5 @@ def skeleton_from_mediapipe_observation_recorders(
         logger.warning(f"Could not fix hands to wrist: {e}")
 
     skeleton.calculate()
-
-    skeleton.save_out_numpy_data(path_to_output_data_folder)
-    skeleton.save_out_csv_data(path_to_output_data_folder)
-    skeleton.save_out_all_data_csv(path_to_output_data_folder)
-    skeleton.save_out_all_data_parquet(path_to_output_data_folder)
-    skeleton.save_out_all_xyz_numpy_data(path_to_output_data_folder)
 
     return skeleton
