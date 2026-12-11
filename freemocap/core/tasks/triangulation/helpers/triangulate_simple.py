@@ -21,8 +21,8 @@ def triangulate_simple(
     for i in range(num_cams):
         x, y = points[i]
         mat = extrinsics_mats[i]
-        a_matrix[(i * 2): (i * 2 + 1)] = x * mat[2] - mat[0]
-        a_matrix[(i * 2 + 1): (i * 2 + 2)] = y * mat[2] - mat[1]
+        a_matrix[(i * 2) : (i * 2 + 1)] = x * mat[2] - mat[0]
+        a_matrix[(i * 2 + 1) : (i * 2 + 2)] = y * mat[2] - mat[1]
     _, _, vh = np.linalg.svd(a_matrix, full_matrices=True)
     p_homogeneous = vh[-1]
     return p_homogeneous[:3] / p_homogeneous[3]
@@ -50,8 +50,12 @@ def triangulate_simple_batch(
     y = points_batch[:, :, 1]  # (P, N)
 
     # rows_x[p, c] = x[p,c] * ext[c,2] - ext[c,0]  shape (P, N, 4)
-    rows_x = x[:, :, None] * extrinsics_mats[None, :, 2, :] - extrinsics_mats[None, :, 0, :]
-    rows_y = y[:, :, None] * extrinsics_mats[None, :, 2, :] - extrinsics_mats[None, :, 1, :]
+    rows_x = (
+        x[:, :, None] * extrinsics_mats[None, :, 2, :] - extrinsics_mats[None, :, 0, :]
+    )
+    rows_y = (
+        y[:, :, None] * extrinsics_mats[None, :, 2, :] - extrinsics_mats[None, :, 1, :]
+    )
 
     # Interleave into DLT A-matrix: shape (P, 2*N, 4)
     A = np.empty((n_points, 2 * n_cameras, 4), dtype=np.float64)

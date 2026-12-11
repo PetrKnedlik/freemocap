@@ -7,7 +7,12 @@ MAX_PORT_ATTEMPTS = 50
 PORT_SENTINEL = "FREEMOCAP_PORT"
 
 
-def find_available_port(*, hostname: str = HOSTNAME, preferred_port: int = PREFERRED_PORT, max_attempts: int = MAX_PORT_ATTEMPTS) -> int:
+def find_available_port(
+    *,
+    hostname: str = HOSTNAME,
+    preferred_port: int = PREFERRED_PORT,
+    max_attempts: int = MAX_PORT_ATTEMPTS,
+) -> int:
     """Try to bind to the preferred port, incrementing upward until one is available."""
     for offset in range(max_attempts):
         port = preferred_port + offset

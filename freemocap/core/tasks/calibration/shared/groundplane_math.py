@@ -68,7 +68,9 @@ def find_stable_window(
 
     stable = motion < velocity_threshold
 
-    runs: list[tuple[int, int, float]] = []  # (frame_start, frame_end_exclusive, mean_motion)
+    runs: list[
+        tuple[int, int, float]
+    ] = []  # (frame_start, frame_end_exclusive, mean_motion)
     t = 0
     while t < stable.shape[0]:
         if not stable[t]:

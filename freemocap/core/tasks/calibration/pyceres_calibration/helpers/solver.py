@@ -13,15 +13,23 @@ import pyceres
 from numpy.typing import NDArray
 from scipy.spatial.transform import Rotation
 
-from freemocap.core.tasks.calibration.pyceres_calibration.helpers.cost_functions import CharucoReprojectionCost, \
-    IntrinsicsPriorCost
-from freemocap.core.tasks.calibration.pyceres_calibration.helpers.models import PyceresCalibrationSolverConfig
+from freemocap.core.tasks.calibration.pyceres_calibration.helpers.cost_functions import (
+    CharucoReprojectionCost,
+    IntrinsicsPriorCost,
+)
+from freemocap.core.tasks.calibration.pyceres_calibration.helpers.models import (
+    PyceresCalibrationSolverConfig,
+)
 from freemocap.core.tasks.calibration.shared.camera_intrinsics import CameraIntrinsics
 from freemocap.core.tasks.calibration.shared.camera_extrinsics import CameraExtrinsics
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
 from freemocap.core.tasks.calibration.shared.calibration_result import CalibrationResult
-from freemocap.core.tasks.calibration.charuco_board.charuco_corners import CharucoCornersObservation
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from freemocap.core.tasks.calibration.charuco_board.charuco_corners import (
+    CharucoCornersObservation,
+)
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +192,9 @@ def run_pyceres_bundle_adjustment(
     for obs in obs_records:
         cam_obs_counts[obs.camera_name] += 1
     for cam in cameras:
-        logger.info(f"  Camera '{cam.id}': {cam_obs_counts.get(cam.id, 0)} corner observations")
+        logger.info(
+            f"  Camera '{cam.id}': {cam_obs_counts.get(cam.id, 0)} corner observations"
+        )
 
     # =========================================================================
     # ALLOCATE PARAMETER ARRAYS
@@ -212,7 +222,9 @@ def run_pyceres_bundle_adjustment(
             board_quat_arrays[frame_idx] = q.copy()
             board_trans_arrays[frame_idx] = t.copy()
         else:
-            board_quat_arrays[frame_idx] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+            board_quat_arrays[frame_idx] = np.array(
+                [1.0, 0.0, 0.0, 0.0], dtype=np.float64
+            )
             board_trans_arrays[frame_idx] = np.zeros(3, dtype=np.float64)
 
     # Save initial intrinsics for prior cost
@@ -248,11 +260,11 @@ def run_pyceres_bundle_adjustment(
             )
 
         logger.info(
-            f"\n{'='*60}\n"
+            f"\n{'=' * 60}\n"
             f"Outlier iteration {outlier_iter + 1}/{n_outlier_iters} | "
             f"threshold={threshold:.2f}px | "
             f"active observations: {len(active_obs)}\n"
-            f"{'='*60}"
+            f"{'=' * 60}"
         )
 
         # =====================================================================
@@ -291,6 +303,7 @@ def run_pyceres_bundle_adjustment(
                 from freemocap.core.tasks.calibration.shared.camera_id_resolution import (
                     resolve_camera_id_or_raise,
                 )
+
                 resolved = resolve_camera_id_or_raise(
                     config.pin_camera_id,
                     [c.id for c in cameras],
@@ -342,8 +355,10 @@ def run_pyceres_bundle_adjustment(
                     [cam_intrinsics_arrays[cam.id]],
                 )
 
-        logger.info(f"Problem: {problem.num_residual_blocks()} residual blocks, "
-                     f"{problem.num_parameters()} parameters")
+        logger.info(
+            f"Problem: {problem.num_residual_blocks()} residual blocks, "
+            f"{problem.num_parameters()} parameters"
+        )
 
         # =====================================================================
         # SOLVE
@@ -400,8 +415,10 @@ def run_pyceres_bundle_adjustment(
                     f"mean={np.mean(active_errors):.3f}px, "
                     f"max={np.max(active_errors):.3f}px"
                 )
-            logger.info(f"Rejected {n_newly_rejected} observations this iteration "
-                         f"(total rejected: {n_rejected_total})")
+            logger.info(
+                f"Rejected {n_newly_rejected} observations this iteration "
+                f"(total rejected: {n_rejected_total})"
+            )
 
     # =========================================================================
     # COMPUTE FINAL ERROR
@@ -416,7 +433,9 @@ def run_pyceres_bundle_adjustment(
         board_trans=board_trans_arrays,
     )
 
-    median_error = float(np.median(final_errors)) if len(final_errors) > 0 else float("inf")
+    median_error = (
+        float(np.median(final_errors)) if len(final_errors) > 0 else float("inf")
+    )
     logger.info(f"\nFinal median reprojection error: {median_error:.4f} px")
 
     # =========================================================================
@@ -424,7 +443,9 @@ def run_pyceres_bundle_adjustment(
     # =========================================================================
     result_cameras: list[CameraModel] = []
     for cam in cameras:
-        new_intrinsics = CameraIntrinsics.from_param_array(cam_intrinsics_arrays[cam.id])
+        new_intrinsics = CameraIntrinsics.from_param_array(
+            cam_intrinsics_arrays[cam.id]
+        )
 
         quat = cam_quat_arrays[cam.id]
         trans = cam_trans_arrays[cam.id]

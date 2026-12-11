@@ -12,12 +12,22 @@ from scipy.spatial.transform import Rotation
 
 from freemocap.core.tasks.calibration.shared.camera_extrinsics import CameraExtrinsics
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
-from freemocap.core.tasks.calibration.charuco_board.charuco_corners import CharucoCornersObservation
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
-from freemocap.core.tasks.calibration.shared.camera_id_resolution import resolve_camera_id_or_raise
-from freemocap.core.tasks.calibration.shared.groundplane_alignment import GroundPlaneResult, \
-    apply_groundplane_to_cameras
-from freemocap.core.tasks.calibration.shared.groundplane_math import estimate_board_groundplane
+from freemocap.core.tasks.calibration.charuco_board.charuco_corners import (
+    CharucoCornersObservation,
+)
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
+from freemocap.core.tasks.calibration.shared.camera_id_resolution import (
+    resolve_camera_id_or_raise,
+)
+from freemocap.core.tasks.calibration.shared.groundplane_alignment import (
+    GroundPlaneResult,
+    apply_groundplane_to_cameras,
+)
+from freemocap.core.tasks.calibration.shared.groundplane_math import (
+    estimate_board_groundplane,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +58,9 @@ def pin_camera_to_origin(
     """
     candidate_ids = [cam.id for cam in cameras]
     resolved_id = resolve_camera_id_or_raise(
-        camera_id, candidate_ids, context="pin_camera_to_origin",
+        camera_id,
+        candidate_ids,
+        context="pin_camera_to_origin",
     )
     ref_cam = next(cam for cam in cameras if cam.id == resolved_id)
     R0 = ref_cam.extrinsics.rotation_matrix

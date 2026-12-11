@@ -16,6 +16,7 @@ Error escalation policy (enforced by subclasses, not the base):
   - Posthoc nodes: on exception, call `ipc.shutdown_pipeline()` (pipeline-local)
   - Realtime nodes: on exception, call `ipc.kill_everything()` (app-level)
 """
+
 import dataclasses
 import logging
 import multiprocessing
@@ -38,6 +39,7 @@ logger = logging.getLogger(__name__)
 # scanning amplifies the contention. Staggering spawns lets each child
 # finish its import phase before the next one starts.
 _SPAWN_STAGGER_SECONDS: float = 0.25 if sys.platform == "win32" else 0.0
+
 
 @dataclass
 class BaseNode:
@@ -79,7 +81,9 @@ class BaseNode:
         self.shutdown_self_flag.value = True
         self.worker._intentionally_terminated = True
         if self.worker.is_alive():
-            logger.debug(f"Shutting down {type(self).__name__} worker '{self.worker.name}'")
+            logger.debug(
+                f"Shutting down {type(self).__name__} worker '{self.worker.name}'"
+            )
             self.worker.terminate_gracefully()
         else:
             self.worker._reap()
@@ -127,7 +131,7 @@ class BaseNode:
         Returns:
             (shutdown_self_flag, worker) tuple for passing to the dataclass constructor.
         """
-        shutdown_self_flag: Synchronized = multiprocessing.Value('b', False)
+        shutdown_self_flag: Synchronized = multiprocessing.Value("b", False)
         kwargs["shutdown_self_flag"] = shutdown_self_flag
         worker = worker_registry.create_worker(
             target=target,

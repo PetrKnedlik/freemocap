@@ -13,7 +13,9 @@ class CornerObservation(BaseModel):
 
     @field_validator("pixel_xy", mode="before")
     @classmethod
-    def validate_pixel(cls, v: NDArray[np.float64] | list | tuple) -> NDArray[np.float64]:
+    def validate_pixel(
+        cls, v: NDArray[np.float64] | list | tuple
+    ) -> NDArray[np.float64]:
         arr = np.asarray(v, dtype=np.float64).ravel()
         if arr.shape != (2,):
             raise ValueError(f"pixel_xy must have shape (2,), got {arr.shape}")

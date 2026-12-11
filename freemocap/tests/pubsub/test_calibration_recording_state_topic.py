@@ -33,4 +33,6 @@ def test_topic_is_registered():
 
 def test_topic_message_type():
     """Topic wraps the correct message type."""
-    assert CalibrationRecordingStateTopic.message_type is CalibrationRecordingStateMessage
+    assert (
+        CalibrationRecordingStateTopic.message_type is CalibrationRecordingStateMessage
+    )

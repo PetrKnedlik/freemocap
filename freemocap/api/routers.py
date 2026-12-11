@@ -12,20 +12,20 @@ from freemocap.api.http.posthoc.posthoc_router import posthoc_router
 from freemocap.api.http.realtime.realtime_router import realtime_router
 from freemocap.api.http.telemetry.telemetry_router import telemetry_router
 
-APP_ROUTERS = [health_router,
-               shutdown_router]
+APP_ROUTERS = [health_router, shutdown_router]
 
 SKELLYCAM_ROUTERS = [
     camera_router,
 ]
 
-FREEMOCAP_ROUTERS = [realtime_router,
-                     calibration_router,
-                     mocap_router,
-                     posthoc_router,
-                     blender_router,
-                     ffmpeg_router,
-                     onnx_router,
-                     playback_router,
-                     telemetry_router
-                     ]
+FREEMOCAP_ROUTERS = [
+    realtime_router,
+    calibration_router,
+    mocap_router,
+    posthoc_router,
+    blender_router,
+    ffmpeg_router,
+    onnx_router,
+    playback_router,
+    telemetry_router,
+]

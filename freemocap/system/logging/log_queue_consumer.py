@@ -12,7 +12,7 @@ from skellylogs.handlers.websocket_log_queue_handler import (
 )
 
 FRONTEND_LOG_QUEUE: queue.Queue[dict] = queue.Queue(
-    maxsize=MAX_WEBSOCKET_LOG_QUEUE_SIZE #using the websocket log queue size as a reference for the frontend log queue size instead of making up a harcoded number 
+    maxsize=MAX_WEBSOCKET_LOG_QUEUE_SIZE  # using the websocket log queue size as a reference for the frontend log queue size instead of making up a harcoded number
 )
 
 _consumer_thread: threading.Thread | None = None

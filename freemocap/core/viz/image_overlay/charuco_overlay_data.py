@@ -5,6 +5,7 @@ from skellytracker.core.data_primitives.observation import Observation
 
 class CharucoPointModel(msgspec.Struct):
     """A single detected Charuco corner point."""
+
     id: int
     x: float
     y: float
@@ -12,12 +13,14 @@ class CharucoPointModel(msgspec.Struct):
 
 class ArucoMarkerModel(msgspec.Struct):
     """A single detected ArUco marker with 4 corners."""
+
     id: int
     corners: list[tuple[float, float]]
 
 
 class CharucoMetadataModel(msgspec.Struct):
     """Metadata about the charuco detection."""
+
     n_charuco_detected: int
     n_charuco_total: int
     n_aruco_detected: int
@@ -28,6 +31,7 @@ class CharucoMetadataModel(msgspec.Struct):
 
 class CharucoOverlayData(msgspec.Struct):
     """Complete message for transmitting charuco observation over websocket."""
+
     camera_id: str
     frame_number: int
     metadata: CharucoMetadataModel
@@ -37,11 +41,11 @@ class CharucoOverlayData(msgspec.Struct):
 
     @classmethod
     def from_observation(
-            cls,
-            *,
-            camera_id: CameraIdString,
-            observation: Observation,
-            scale: float = 1.0,
+        cls,
+        *,
+        camera_id: CameraIdString,
+        observation: Observation,
+        scale: float = 1.0,
     ) -> "CharucoOverlayData":
         stage = observation.stages.get("charuco")
         if stage is None or stage.keypoints is None:
@@ -51,8 +55,10 @@ class CharucoOverlayData(msgspec.Struct):
                 charuco_corners=[],
                 aruco_markers=[],
                 metadata=CharucoMetadataModel(
-                    n_charuco_detected=0, n_charuco_total=0,
-                    n_aruco_detected=0, n_aruco_total=0,
+                    n_charuco_detected=0,
+                    n_charuco_total=0,
+                    n_aruco_detected=0,
+                    n_aruco_total=0,
                     image_width=observation.image_size[1],
                     image_height=observation.image_size[0],
                 ),
@@ -95,9 +101,7 @@ class CharucoOverlayData(msgspec.Struct):
         for marker_id, corners in aruco_corner_map.items():
             filled = [corner for corner in corners if corner is not None]
             if len(filled) == 4:
-                aruco_markers.append(
-                    ArucoMarkerModel(id=marker_id, corners=filled)
-                )
+                aruco_markers.append(ArucoMarkerModel(id=marker_id, corners=filled))
                 n_aruco_detected += 1
 
         return cls(

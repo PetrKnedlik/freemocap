@@ -3,6 +3,7 @@
 Deterministic and fast — builds synthetic skeletons from the canonical ratios,
 no pipeline or test data needed.
 """
+
 import numpy as np
 
 from freemocap.core.kinematics.segment_lengths import (
@@ -15,7 +16,10 @@ _HEIGHT_MM = 1700.0
 
 
 def _synthetic_body_positions(
-    *, n_frames: int = 120, height_mm: float = _HEIGHT_MM, scale: dict[str, float] | None = None
+    *,
+    n_frames: int = 120,
+    height_mm: float = _HEIGHT_MM,
+    scale: dict[str, float] | None = None,
 ) -> dict[str, np.ndarray]:
     """Build a perfectly anthropometric limb skeleton (each segment = ratio*height).
 
@@ -33,18 +37,38 @@ def _synthetic_body_positions(
                 x += ratios[bone_key] * height_mm * scale.get(bone_key, 1.0)
             positions[name] = np.array([x, y_offset, 0.0])
 
-    chain([("left_shoulder", None),
-           ("left_elbow", "left_shoulder->left_elbow"),
-           ("left_wrist", "left_elbow->left_wrist")], 0.0)
-    chain([("right_shoulder", None),
-           ("right_elbow", "right_shoulder->right_elbow"),
-           ("right_wrist", "right_elbow->right_wrist")], 100.0)
-    chain([("left_hip", None),
-           ("left_knee", "left_hip->left_knee"),
-           ("left_ankle", "left_knee->left_ankle")], 500.0)
-    chain([("right_hip", None),
-           ("right_knee", "right_hip->right_knee"),
-           ("right_ankle", "right_knee->right_ankle")], 600.0)
+    chain(
+        [
+            ("left_shoulder", None),
+            ("left_elbow", "left_shoulder->left_elbow"),
+            ("left_wrist", "left_elbow->left_wrist"),
+        ],
+        0.0,
+    )
+    chain(
+        [
+            ("right_shoulder", None),
+            ("right_elbow", "right_shoulder->right_elbow"),
+            ("right_wrist", "right_elbow->right_wrist"),
+        ],
+        100.0,
+    )
+    chain(
+        [
+            ("left_hip", None),
+            ("left_knee", "left_hip->left_knee"),
+            ("left_ankle", "left_knee->left_ankle"),
+        ],
+        500.0,
+    )
+    chain(
+        [
+            ("right_hip", None),
+            ("right_knee", "right_hip->right_knee"),
+            ("right_ankle", "right_knee->right_ankle"),
+        ],
+        600.0,
+    )
 
     return {name: np.tile(p, (n_frames, 1)) for name, p in positions.items()}
 

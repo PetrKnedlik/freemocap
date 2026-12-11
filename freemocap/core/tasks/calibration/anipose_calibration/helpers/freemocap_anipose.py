@@ -8,14 +8,23 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from freemocap.core.tasks.calibration.charuco_board.charuco_board_ops import get_empty_detection, \
-    get_object_points
+from freemocap.core.tasks.calibration.charuco_board.charuco_board_ops import (
+    get_empty_detection,
+    get_object_points,
+)
 from numpy.typing import NDArray
 from skellycam.core.types.type_overloads import CameraIdString
 
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
-from freemocap.core.tasks.calibration.shared.transform_math import build_maximum_spanning_tree, build_transformation_matrix, \
-    robust_average_transforms, find_spanning_tree_pairs, get_rtvec
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
+from freemocap.core.tasks.calibration.shared.transform_math import (
+    build_maximum_spanning_tree,
+    build_transformation_matrix,
+    robust_average_transforms,
+    find_spanning_tree_pairs,
+    get_rtvec,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -30,13 +39,17 @@ logger = logging.getLogger(__name__)
 class BoardObservations:
     """Per-frame charuco board data for the bundle adjustment solver."""
 
-    object_points: NDArray[np.float64]        # (N, 3) board-frame 3-D corner positions
-    corner_ids: NDArray[np.int32]             # (N,) board frame indices per point row
-    rotation_vectors: NDArray[np.float64]     # (num_cameras, N, 3) per-camera rvecs from solvePnP
-    translation_vectors: NDArray[np.float64]  # (num_cameras, N, 3) per-camera tvecs from solvePnP
-    corner_ids_map: NDArray[np.int32] | None = None  # contiguous 0-based remapping; set by bundle_adjust
-
-
+    object_points: NDArray[np.float64]  # (N, 3) board-frame 3-D corner positions
+    corner_ids: NDArray[np.int32]  # (N,) board frame indices per point row
+    rotation_vectors: NDArray[
+        np.float64
+    ]  # (num_cameras, N, 3) per-camera rvecs from solvePnP
+    translation_vectors: NDArray[
+        np.float64
+    ]  # (num_cameras, N, 3) per-camera tvecs from solvePnP
+    corner_ids_map: NDArray[np.int32] | None = (
+        None  # contiguous 0-based remapping; set by bundle_adjust
+    )
 
 
 # =============================================================================
@@ -44,7 +57,9 @@ class BoardObservations:
 # =============================================================================
 
 
-def get_error_dict(errors_full: np.ndarray, min_points: int = 10) -> dict[tuple[int, int], tuple[int, np.ndarray]]:
+def get_error_dict(
+    errors_full: np.ndarray, min_points: int = 10
+) -> dict[tuple[int, int], tuple[int, np.ndarray]]:
     """Compute pairwise reprojection error statistics across cameras.
 
     Args:
@@ -72,7 +87,9 @@ def get_error_dict(errors_full: np.ndarray, min_points: int = 10) -> dict[tuple[
     return error_dict
 
 
-def subset_extra(board_observations: BoardObservations, ixs: np.ndarray) -> BoardObservations:
+def subset_extra(
+    board_observations: BoardObservations, ixs: np.ndarray
+) -> BoardObservations:
     """Subset a BoardObservations to the given point indices."""
     corner_ids_map = (
         board_observations.corner_ids_map[ixs]
@@ -89,9 +106,9 @@ def subset_extra(board_observations: BoardObservations, ixs: np.ndarray) -> Boar
 
 
 def resample_points(
-        image_points: np.ndarray,
-        board_observations: BoardObservations,
-        num_samples: int = 25,
+    image_points: np.ndarray,
+    board_observations: BoardObservations,
+    num_samples: int = 25,
 ) -> tuple[np.ndarray, BoardObservations]:
     """Subsample 2-D image points for bundle adjustment, prioritizing multi-camera coverage.
 
@@ -131,9 +148,9 @@ def resample_points(
 
 
 def transform_points(
-        points: np.ndarray,
-        rotation_vectors: np.ndarray,
-        translation_vectors: np.ndarray,
+    points: np.ndarray,
+    rotation_vectors: np.ndarray,
+    translation_vectors: np.ndarray,
 ) -> np.ndarray:
     """Rotate points by Rodrigues vectors and translate.
 
@@ -153,7 +170,9 @@ def transform_points(
     cos_theta = np.cos(theta)
     sin_theta = np.sin(theta)
 
-    rotated = cos_theta * points + sin_theta * np.cross(v, points) + dot * (1 - cos_theta) * v
+    rotated = (
+        cos_theta * points + sin_theta * np.cross(v, points) + dot * (1 - cos_theta) * v
+    )
     return rotated + translation_vectors
 
 
@@ -179,9 +198,9 @@ def remap_ids(ids: np.ndarray) -> np.ndarray:
 
 
 def get_connections(
-        rotation_translation_vectors: np.ndarray,
-        camera_ids: list[CameraIdString],
-        both: bool = True,
+    rotation_translation_vectors: np.ndarray,
+    camera_ids: list[CameraIdString],
+    both: bool = True,
 ) -> dict[tuple[CameraIdString, CameraIdString], int]:
     """Count shared observation pairs between cameras.
 
@@ -210,8 +229,8 @@ def get_connections(
 
 
 def get_calibration_graph(
-        rotation_translation_vectors: np.ndarray,
-        camera_ids: list[CameraIdString],
+    rotation_translation_vectors: np.ndarray,
+    camera_ids: list[CameraIdString],
 ) -> dict[CameraIdString, list[CameraIdString]]:
     """Build a maximum spanning tree of camera connections from shared observations.
 
@@ -231,7 +250,9 @@ def get_calibration_graph(
     )
 
 
-def _get_pairwise_transform(rotation_translation_vectors: np.ndarray, left: int, right: int) -> np.ndarray:
+def _get_pairwise_transform(
+    rotation_translation_vectors: np.ndarray, left: int, right: int
+) -> np.ndarray:
     """Compute the robust average transform between two cameras from shared observations.
 
     For each frame where both cameras observe the board, computes
@@ -263,9 +284,9 @@ def _get_pairwise_transform(rotation_translation_vectors: np.ndarray, left: int,
 
 
 def compute_camera_matrices(
-        rotation_translation_vectors: np.ndarray,
-        pairs: list[tuple[CameraIdString, CameraIdString]],
-        camera_ids: list[CameraIdString],
+    rotation_translation_vectors: np.ndarray,
+    pairs: list[tuple[CameraIdString, CameraIdString]],
+    camera_ids: list[CameraIdString],
 ) -> dict[CameraIdString, np.ndarray]:
     """Compute camera extrinsics by chaining pairwise transforms along spanning tree pairs.
 
@@ -283,20 +304,24 @@ def compute_camera_matrices(
     source = pairs[0][0]
     extrinsics[source] = np.identity(4)
 
-    id_to_index: dict[CameraIdString, int] = {camera_id: idx for idx, camera_id in enumerate(camera_ids)}
+    id_to_index: dict[CameraIdString, int] = {
+        camera_id: idx for idx, camera_id in enumerate(camera_ids)
+    }
 
     for a, b in pairs:
         if a not in extrinsics:
             raise ValueError(f"Camera {a} must be computed before camera {b}")
-        ext = _get_pairwise_transform(rotation_translation_vectors, id_to_index[b], id_to_index[a])
+        ext = _get_pairwise_transform(
+            rotation_translation_vectors, id_to_index[b], id_to_index[a]
+        )
         extrinsics[b] = ext @ extrinsics[a]
 
     return extrinsics
 
 
 def get_initial_extrinsics(
-        rotation_translation_vectors: np.ndarray,
-        camera_ids: list[CameraIdString],
+    rotation_translation_vectors: np.ndarray,
+    camera_ids: list[CameraIdString],
 ) -> tuple[np.ndarray, np.ndarray]:
     """Compute initial camera extrinsics from board pose observations.
 
@@ -312,7 +337,9 @@ def get_initial_extrinsics(
     """
     num_cameras = rotation_translation_vectors.shape[0]
     num_frames = rotation_translation_vectors.shape[1]
-    logger.info(f"Computing initial extrinsics for {num_cameras} cameras from {num_frames} frames")
+    logger.info(
+        f"Computing initial extrinsics for {num_cameras} cameras from {num_frames} frames"
+    )
 
     for camera_index, camera_id in enumerate(camera_ids):
         valid_obs = np.sum(~np.isnan(rotation_translation_vectors[camera_index, :, 0]))
@@ -328,15 +355,23 @@ def get_initial_extrinsics(
     logger.info(f"Calibration pairs: {pairs}")
 
     if len(pairs) != num_cameras - 1:
-        raise ValueError(f"Expected {num_cameras - 1} pairs, got {len(pairs)}. Graph may be disconnected!")
+        raise ValueError(
+            f"Expected {num_cameras - 1} pairs, got {len(pairs)}. Graph may be disconnected!"
+        )
 
-    extrinsics = compute_camera_matrices(rotation_translation_vectors=rotation_translation_vectors, pairs=pairs, camera_ids=camera_ids)
+    extrinsics = compute_camera_matrices(
+        rotation_translation_vectors=rotation_translation_vectors,
+        pairs=pairs,
+        camera_ids=camera_ids,
+    )
 
     rvecs_list: list[np.ndarray] = []
     tvecs_list: list[np.ndarray] = []
     for camera_index, camera_id in enumerate(camera_ids):
         if camera_id not in extrinsics:
-            raise ValueError(f"Missing extrinsics for camera#{camera_index}, id: {camera_id}")
+            raise ValueError(
+                f"Missing extrinsics for camera#{camera_index}, id: {camera_id}"
+            )
         rvec, tvec = get_rtvec(extrinsics[camera_id])
         rvecs_list.append(rvec)
         tvecs_list.append(tvec)
@@ -351,11 +386,11 @@ def get_initial_extrinsics(
 
 
 def extract_roration_translation_vectors(
-        merged: list[dict[CameraIdString, dict[str, Any]]],
-        camera_ids: list[CameraIdString],
-        min_cameras: int = 1,
-        board=None,
-        cameras: list | None = None,
+    merged: list[dict[CameraIdString, dict[str, Any]]],
+    camera_ids: list[CameraIdString],
+    min_cameras: int = 1,
+    board=None,
+    cameras: list | None = None,
 ) -> np.ndarray:
     """Extract per-camera board pose vectors from merged detection rows.
 
@@ -377,7 +412,6 @@ def extract_roration_translation_vectors(
         Entries are NaN where a camera did not observe the board in that frame.
     """
 
-
     num_cameras = len(camera_ids)
     num_detections = len(merged)
 
@@ -395,8 +429,13 @@ def extract_roration_translation_vectors(
                             "estimate_pose_rows should have been run before merging, "
                             "or pass board and cameras as arguments."
                         )
-                    from freemocap.core.tasks.calibration.charuco_board.charuco_board_ops import estimate_pose_points
-                    rvec, tvec = estimate_pose_points(board, cameras[camera_index], r["corners"], r["ids"])
+                    from freemocap.core.tasks.calibration.charuco_board.charuco_board_ops import (
+                        estimate_pose_points,
+                    )
+
+                    rvec, tvec = estimate_pose_points(
+                        board, cameras[camera_index], r["corners"], r["ids"]
+                    )
                     r["rvec"] = rvec
                     r["tvec"] = tvec
 
@@ -413,8 +452,8 @@ def extract_roration_translation_vectors(
 
 
 def merge_rows(
-        all_rows: list[list[dict[str, Any]]],
-        camera_ids: list[CameraIdString],
+    all_rows: list[list[dict[str, Any]]],
+    camera_ids: list[CameraIdString],
 ) -> list[dict[CameraIdString, dict[str, Any]]]:
     """Merge per-camera detection rows by frame number.
 
@@ -428,10 +467,9 @@ def merge_rows(
         List of dicts, one per unique frame number, mapping camera_id →
         that camera's detection dict for that frame (absent if not detected).
     """
-    assert camera_ids is None or len(all_rows) == len(camera_ids), \
+    assert camera_ids is None or len(all_rows) == len(camera_ids), (
         "number of rows does not match the number of camera IDs"
-
-
+    )
 
     rows_dict: dict[Any, dict[Any, dict[str, Any]]] = defaultdict(dict)
     framenums: set = set()
@@ -454,12 +492,12 @@ def merge_rows(
 
 
 def extract_points(
-        merged: list[dict[CameraIdString, dict[str, Any]]],
-        board: CharucoBoardDefinition,
-        camera_ids: list[CameraIdString],
-        min_cameras: int = 1,
-        min_points: int = 4,
-        check_rtvecs: bool = True,
+    merged: list[dict[CameraIdString, dict[str, Any]]],
+    board: CharucoBoardDefinition,
+    camera_ids: list[CameraIdString],
+    min_cameras: int = 1,
+    min_points: int = 4,
+    check_rtvecs: bool = True,
 ) -> tuple[np.ndarray, BoardObservations]:
     """Extract 2-D image points and board metadata from merged detection rows.
 
@@ -482,8 +520,6 @@ def extract_points(
                 ``tvecs`` (num_cameras, N, 3): per-camera translation vectors.
     """
 
-
-
     test = get_empty_detection(board).reshape(-1, 2)
     num_cameras = len(camera_ids)
     num_points_per_detection = test.shape[0]
@@ -492,13 +528,19 @@ def extract_points(
     objp_template = get_object_points(board).reshape(-1, 3)
 
     image_points = np.full(
-        (num_cameras, num_detections, num_points_per_detection, 2), np.nan, dtype="float64"
+        (num_cameras, num_detections, num_points_per_detection, 2),
+        np.nan,
+        dtype="float64",
     )
     rvecs = np.full(
-        (num_cameras, num_detections, num_points_per_detection, 3), np.nan, dtype="float64"
+        (num_cameras, num_detections, num_points_per_detection, 3),
+        np.nan,
+        dtype="float64",
     )
     tvecs = np.full(
-        (num_cameras, num_detections, num_points_per_detection, 3), np.nan, dtype="float64"
+        (num_cameras, num_detections, num_points_per_detection, 3),
+        np.nan,
+        dtype="float64",
     )
     objp = np.empty((num_detections, num_points_per_detection, 3), dtype="float64")
     board_ids = np.empty((num_detections, num_points_per_detection), dtype="int32")
@@ -515,7 +557,10 @@ def extract_points(
                 if num_good < min_points:
                     continue
 
-                if row[camera_id].get("rvec") is None or row[camera_id].get("tvec") is None:
+                if (
+                    row[camera_id].get("rvec") is None
+                    or row[camera_id].get("tvec") is None
+                ):
                     if check_rtvecs:
                         continue
                     row[camera_id]["rvec"] = np.full(3, np.nan, dtype="float64")

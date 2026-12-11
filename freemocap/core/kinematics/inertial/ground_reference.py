@@ -3,6 +3,7 @@
 All inputs/outputs are in millimeters; z is the vertical (up) axis and the ground
 plane is z = 0, matching the realtime pipeline's calibrated coordinate frame.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -28,11 +29,13 @@ def extrapolated_center_of_mass(
     if height <= 0.0:
         raise ValueError(f"CoM height must be positive, got {height}")
     omega0 = np.sqrt(gravity / height)
-    return np.array([
-        com[0] + com_velocity[0] / omega0,
-        com[1] + com_velocity[1] / omega0,
-        0.0,
-    ])
+    return np.array(
+        [
+            com[0] + com_velocity[0] / omega0,
+            com[1] + com_velocity[1] / omega0,
+            0.0,
+        ]
+    )
 
 
 def centroidal_moment_pivot(
@@ -52,8 +55,10 @@ def centroidal_moment_pivot(
             f"CMP undefined on the ground plane"
         )
     z = float(com[2])
-    return np.array([
-        com[0] - (com_acceleration[0] / f_vertical) * z,
-        com[1] - (com_acceleration[1] / f_vertical) * z,
-        0.0,
-    ])
+    return np.array(
+        [
+            com[0] - (com_acceleration[0] / f_vertical) * z,
+            com[1] - (com_acceleration[1] / f_vertical) * z,
+            0.0,
+        ]
+    )

@@ -55,15 +55,14 @@ class CameraModel(BaseModel, TomlMixin):
             f"    quaternion_wxyz    = [{extrinsics.quaternion_wxyz[0]:.6f}, {extrinsics.quaternion_wxyz[1]:.6f}, {extrinsics.quaternion_wxyz[2]:.6f}, {extrinsics.quaternion_wxyz[3]:.6f}]",
             f"    translation (mm)   = [{extrinsics.translation[0]:.6f}, {extrinsics.translation[1]:.6f}, {extrinsics.translation[2]:.6f}]",
             f"    rotation_matrix (R, world→camera):",
-            f"      [{extrinsics.rotation_matrix[0,0]:.6f}  {extrinsics.rotation_matrix[0,1]:.6f}  {extrinsics.rotation_matrix[0,2]:.6f}]",
-            f"      [{extrinsics.rotation_matrix[1,0]:.6f}  {extrinsics.rotation_matrix[1,1]:.6f}  {extrinsics.rotation_matrix[1,2]:.6f}]",
-            f"      [{extrinsics.rotation_matrix[2,0]:.6f}  {extrinsics.rotation_matrix[2,1]:.6f}  {extrinsics.rotation_matrix[2,2]:.6f}]",
+            f"      [{extrinsics.rotation_matrix[0, 0]:.6f}  {extrinsics.rotation_matrix[0, 1]:.6f}  {extrinsics.rotation_matrix[0, 2]:.6f}]",
+            f"      [{extrinsics.rotation_matrix[1, 0]:.6f}  {extrinsics.rotation_matrix[1, 1]:.6f}  {extrinsics.rotation_matrix[1, 2]:.6f}]",
+            f"      [{extrinsics.rotation_matrix[2, 0]:.6f}  {extrinsics.rotation_matrix[2, 1]:.6f}  {extrinsics.rotation_matrix[2, 2]:.6f}]",
             f"  world_position (mm)  = [{self.world_position[0]:.6f}, {self.world_position[1]:.6f}, {self.world_position[2]:.6f}]",
             f"  world_position (m)   = [{world_position_meters[0]:.6f}, {world_position_meters[1]:.6f}, {world_position_meters[2]:.6f}]",
             f"  world_orientation (camera→world):",
-            f"    [{self.world_orientation[0,0]:.6f}  {self.world_orientation[0,1]:.6f}  {self.world_orientation[0,2]:.6f}]",
-            f"    [{self.world_orientation[1,0]:.6f}  {self.world_orientation[1,1]:.6f}  {self.world_orientation[1,2]:.6f}]",
-            f"    [{self.world_orientation[2,0]:.6f}  {self.world_orientation[2,1]:.6f}  {self.world_orientation[2,2]:.6f}]",
+            f"    [{self.world_orientation[0, 0]:.6f}  {self.world_orientation[0, 1]:.6f}  {self.world_orientation[0, 2]:.6f}]",
+            f"    [{self.world_orientation[1, 0]:.6f}  {self.world_orientation[1, 1]:.6f}  {self.world_orientation[1, 2]:.6f}]",
+            f"    [{self.world_orientation[2, 0]:.6f}  {self.world_orientation[2, 1]:.6f}  {self.world_orientation[2, 2]:.6f}]",
         ]
         return "\n".join(lines)
-

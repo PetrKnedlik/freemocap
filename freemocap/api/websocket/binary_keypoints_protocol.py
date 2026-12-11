@@ -36,6 +36,7 @@ Message-type byte values are chosen to NOT collide with skellycam's image
 protocol (which uses 0, 1, 2) so the frontend can demultiplex on the first
 byte of any inbound binary frame.
 """
+
 from enum import IntEnum
 
 import numpy as np

@@ -8,7 +8,6 @@ are imported from shared.models and re-exported here for backward compatibility.
 from pydantic import BaseModel, ConfigDict, model_validator
 
 
-
 # =============================================================================
 # PYCERES-SPECIFIC: INTRINSICS OPTIMIZATION MODE
 # =============================================================================

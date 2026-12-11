@@ -5,8 +5,12 @@ from skellytracker.core import DetectionStageConfig, TrackerConfig
 from skellytracker.core.detectors.keypoint_detectors.mediapipe.mediapipe_model_manager import (
     MediapipePoseModelComplexity,
 )
-from skellytracker.core.detectors.keypoint_detectors.rtmpose import RTMPoseDetectorConfig
-from skellytracker.core.detectors.object_detectors.yolox import YoloxPersonDetectorConfig
+from skellytracker.core.detectors.keypoint_detectors.rtmpose import (
+    RTMPoseDetectorConfig,
+)
+from skellytracker.core.detectors.object_detectors.yolox import (
+    YoloxPersonDetectorConfig,
+)
 from skellytracker.core.sessions.execution_provider_name import ExecutionProviderName
 from skellytracker.core.temporal_processing.temporal_processing_config import (
     BBoxPolicyConfig,
@@ -16,9 +20,10 @@ from skellytracker.core.temporal_processing.temporal_processing_config import (
 
 from skellyforge.post_processing.filters.filter_config import FilterConfig
 from freemocap.core.blender.blender_export_config import BlenderExportConfig
-from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
+from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+    TriangulationConfig,
+)
 from freemocap.core.tracking.tracker_factory import build_mediapipe_tracker_config
-
 
 
 class PosthocMocapPipelineConfig(BaseModel):
@@ -30,7 +35,9 @@ class PosthocMocapPipelineConfig(BaseModel):
         description="Which pose detector to use: 'rtmpose' (default, more accurate) or 'mediapipe' (faster, CPU-friendly).",
     )
     # RTMPose settings
-    rtmpose_model_name: Literal["rtmw-x-l_256x192", "rtmw-x-l_384x288", "rtmw-l-m_256x192"] = Field(
+    rtmpose_model_name: Literal[
+        "rtmw-x-l_256x192", "rtmw-x-l_384x288", "rtmw-l-m_256x192"
+    ] = Field(
         default="rtmw-x-l_256x192",
         alias="rtmPoseModelName",
         description="RTMPose wholebody model variant. Only used when detector_type='rtmpose'.",
@@ -160,7 +167,9 @@ class PosthocMocapPipelineConfig(BaseModel):
                         bbox_policy=BBoxPolicyConfig(
                             redetect_interval=redetect_interval,
                             keypoint_bbox_expansion=0.05,
-                            fitness_checks=[KeypointsWithinBBoxRatioConfig(threshold=0.5)],
+                            fitness_checks=[
+                                KeypointsWithinBBoxRatioConfig(threshold=0.5)
+                            ],
                             min_shrink_ratio_per_frame=0.995,
                             min_bbox_size_px=80.0,
                         ),

@@ -26,7 +26,9 @@ def add_middleware(app: FastAPI) -> None:
                     body_str = body_bytes.decode("utf-8")
                 except UnicodeDecodeError:
                     body_str = f"<binary data, {len(body_bytes)} bytes>"
-            received_log = f"Received request: {request.method} {request.url}. Body:\n{body_str}"
+            received_log = (
+                f"Received request: {request.method} {request.url}. Body:\n{body_str}"
+            )
         else:
             received_log = f"Received request: {request.method} {request.url}. No body."
 

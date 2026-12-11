@@ -5,9 +5,12 @@ seconds — the streaming analogue of the posthoc per-bone median — and falls 
 to its anthropometric seed whenever the window is empty. No trust region, no
 agreement gating, no error weighting: a plain rolling median.
 """
+
 import numpy as np
 
-from freemocap.core.tasks.mocap.rigid_body.online_segment_lengths import RollingBoneLengths
+from freemocap.core.tasks.mocap.rigid_body.online_segment_lengths import (
+    RollingBoneLengths,
+)
 
 
 def _make(**overrides) -> RollingBoneLengths:
@@ -73,9 +76,11 @@ def test_unseen_bone_falls_back_to_seed_after_window():
     rolling = _make(window_s=10.0)
     rolling.update(_ab(150.0), t=0.0)
     assert rolling.lengths["a->b"] == 150.0
-    rolling.update({"b": np.array([0.0, 0.0, 0.0]), "c": np.array([0.0, 90.0, 0.0])}, t=100.0)
+    rolling.update(
+        {"b": np.array([0.0, 0.0, 0.0]), "c": np.array([0.0, 90.0, 0.0])}, t=100.0
+    )
     assert rolling.lengths["a->b"] == 100.0  # a->b window emptied -> seed
-    assert rolling.lengths["b->c"] == 90.0   # b->c freshly measured
+    assert rolling.lengths["b->c"] == 90.0  # b->c freshly measured
 
 
 def test_reset_restores_seeds():

@@ -12,7 +12,10 @@ import cv2
 import numpy as np
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
-from skellycam.core.recorders.videos.parse_video_filename import ParsedVideoFilename, VIDEO_EXTENSIONS
+from skellycam.core.recorders.videos.parse_video_filename import (
+    ParsedVideoFilename,
+    VIDEO_EXTENSIONS,
+)
 from skellycam.core.types.type_overloads import CameraIdString, CameraIndexInt
 
 logger = logging.getLogger(__name__)
@@ -24,6 +27,7 @@ SEQUENTIAL_READ_THRESHOLD = 5  # If reading within 5 frames ahead, use sequentia
 
 class VideoMetadata(BaseModel):
     """Video metadata container"""
+
     file_path: Path
     width: int
     height: int
@@ -62,10 +66,10 @@ class VideoMetadata(BaseModel):
     @property
     def camera_id(self) -> CameraIdString:
         return self.parsed_filename.camera_id
+
     @property
     def camera_index(self) -> CameraIndexInt:
         return self.parsed_filename.camera_index
-
 
 
 class FrameCache(BaseModel):
@@ -128,14 +132,14 @@ class VideoHelper(BaseModel):
     @property
     def has_frames(self) -> bool:
         """Check if video has frames."""
-        return self.metadata.frame_count > 0 and self.last_read_frame < self.metadata.frame_count - 1
+        return (
+            self.metadata.frame_count > 0
+            and self.last_read_frame < self.metadata.frame_count - 1
+        )
 
     @classmethod
     def from_video_path(
-        cls,
-        video_path: Path,
-        *,
-        cache_size_mb: int = DEFAULT_CACHE_SIZE_MB
+        cls, video_path: Path, *, cache_size_mb: int = DEFAULT_CACHE_SIZE_MB
     ) -> "VideoHelper":
         """
         Create a VideoHelper instance.
@@ -166,13 +170,13 @@ class VideoHelper(BaseModel):
         duration_seconds = frame_count / fps if fps > 0 else 0.0
 
         metadata = VideoMetadata(
-            file_path = video_path,
+            file_path=video_path,
             width=width,
             height=height,
             fps=fps,
             frame_count=frame_count,
             fourcc=fourcc,
-            duration_seconds=duration_seconds
+            duration_seconds=duration_seconds,
         )
 
         # Create cache
@@ -182,10 +186,10 @@ class VideoHelper(BaseModel):
             video_path=video_path,
             video_reader=video_reader,
             metadata=metadata,
-            cache=cache
+            cache=cache,
         )
 
-    def read_next_frame(self) -> np.ndarray| None:
+    def read_next_frame(self) -> np.ndarray | None:
         """
         Read the next frame in sequence. If the last read frame is -1, reads frame 0. If the last read frame is the last frame, returns None.
 
@@ -220,7 +224,6 @@ class VideoHelper(BaseModel):
 
         frame = self._read_sequential(frame_number)
 
-
         if frame is None:
             raise RuntimeError(f"Failed to read frame {frame_number}")
 
@@ -229,8 +232,6 @@ class VideoHelper(BaseModel):
         self.last_read_frame = frame_number
 
         return frame
-
-
 
     def _read_sequential(self, frame_number: int) -> np.ndarray:
         """Read a frame by seeking forward from the last read position.
@@ -244,7 +245,9 @@ class VideoHelper(BaseModel):
         frames_to_skip = frame_number - self.last_read_frame - 1
         for _ in range(frames_to_skip):
             if not self.video_reader.grab():
-                raise RuntimeError(f"Failed to grab frame while seeking to {frame_number}")
+                raise RuntimeError(
+                    f"Failed to grab frame while seeking to {frame_number}"
+                )
 
         # Grab + decode the target frame.
         ret, frame = self.video_reader.read()
@@ -252,8 +255,6 @@ class VideoHelper(BaseModel):
             raise RuntimeError(f"Failed to retrieve frame {frame_number}")
 
         return frame
-
-
 
     def read_frame_batch(self, frame_numbers: list[int]) -> list[np.ndarray]:
         """
@@ -302,10 +303,7 @@ class VideoHelper(BaseModel):
         return self.read_frame_number(frame_number)
 
     def extract_frames_interval(
-        self,
-        start_frame: int,
-        end_frame: int,
-        step: int = 1
+        self, start_frame: int, end_frame: int, step: int = 1
     ) -> list[np.ndarray]:
         """
         Extract frames from an interval efficiently.
@@ -346,7 +344,6 @@ class VideoHelper(BaseModel):
         ]
         return "\n".join(lines)
 
-
     def __enter__(self) -> "VideoHelper":
         """Context manager entry."""
         return self
@@ -361,7 +358,7 @@ class VideoGroupHelper(BaseModel):
         arbitrary_types_allowed=True,
         validate_assignment=True,
         extra="forbid",
-        frozen=True
+        frozen=True,
     )
     videos: dict[CameraIdString, VideoHelper]
     video_metadata_by_id: dict[CameraIdString, VideoMetadata]
@@ -393,7 +390,9 @@ class VideoGroupHelper(BaseModel):
         return self
 
     @classmethod
-    def from_video_paths(cls, video_paths: list[str | Path], close_videos: bool = True) -> "VideoGroupHelper":
+    def from_video_paths(
+        cls, video_paths: list[str | Path], close_videos: bool = True
+    ) -> "VideoGroupHelper":
         """Create VideoGroupHelper from a list of video file paths.
 
         Camera IDs and indices are extracted via ParsedVideoFilename.from_path(),
@@ -430,7 +429,9 @@ class VideoGroupHelper(BaseModel):
 
         instance = cls(
             videos=videos,
-            video_metadata_by_id={vid_id: vid.metadata for vid_id, vid in videos.items()},
+            video_metadata_by_id={
+                vid_id: vid.metadata for vid_id, vid in videos.items()
+            },
             keyed_from_manifest=False,
             filename_reindex_applied=reindex_applied,
         )
@@ -459,7 +460,9 @@ class VideoGroupHelper(BaseModel):
 
         instance = cls(
             videos=videos,
-            video_metadata_by_id={vid_id: vid.metadata for vid_id, vid in videos.items()},
+            video_metadata_by_id={
+                vid_id: vid.metadata for vid_id, vid in videos.items()
+            },
             keyed_from_manifest=True,
             filename_reindex_applied=False,
         )
@@ -470,7 +473,8 @@ class VideoGroupHelper(BaseModel):
     @classmethod
     def from_video_folder_path(cls, video_folder_path: Path) -> "VideoGroupHelper":
         paths = sorted(
-            p for p in video_folder_path.glob("*")
+            p
+            for p in video_folder_path.glob("*")
             if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
         )
         if not paths:
@@ -478,8 +482,9 @@ class VideoGroupHelper(BaseModel):
         return cls.from_video_paths(paths)
 
     @classmethod
-    def from_recording_path(cls, recording_path: str,
-                            video_subfolder_name: str = 'synchronized_videos') -> "VideoGroupHelper":
+    def from_recording_path(
+        cls, recording_path: str, video_subfolder_name: str = "synchronized_videos"
+    ) -> "VideoGroupHelper":
         """Build a VideoGroup for a recording.
 
         Prefers the manifest's `videos` map (camera_id → filename) when
@@ -561,15 +566,15 @@ def _load_manifest_videos(recording_path: Path) -> dict[str, str] | None:
             return {str(k): str(v) for k, v in videos.items()}
     return None
 
+
 # Example usage
 if __name__ == "__main__":
-    video_path = Path(r"C:\Users\jonma\Downloads\2025-07-01_ferret_757_EyeCameras_P33_EO5_1m_20s-2m_20s(2).mp4")
+    video_path = Path(
+        r"C:\Users\jonma\Downloads\2025-07-01_ferret_757_EyeCameras_P33_EO5_1m_20s-2m_20s(2).mp4"
+    )
 
     # Using context manager for automatic cleanup
-    with VideoHelper.from_video_path(
-        video_path,
-        cache_size_mb=1000
-    ) as vh:
+    with VideoHelper.from_video_path(video_path, cache_size_mb=1000) as vh:
         # Read single frame
         frame = vh.read_frame_number(100)
         print(f"Frame shape: {frame.shape}")

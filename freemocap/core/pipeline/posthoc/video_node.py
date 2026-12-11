@@ -9,6 +9,7 @@ in the annotated_videos/ folder, new annotations are drawn on top of those frame
 (allowing layering of e.g. charuco + skeleton annotations). Otherwise, annotations
 are drawn on the source video frames.
 """
+
 import csv
 import logging
 import multiprocessing
@@ -35,10 +36,19 @@ from freemocap.core.pipeline.abcs.source_node_abc import SourceNode
 from skellycam.core.types.type_overloads import CameraIdString
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
 
-from freemocap.core.pipeline.posthoc.pipeline_phases import VideoNodePhase, PosthocPipelineType
-from freemocap.core.pipeline.posthoc.progress_messages import VideoNodeProgressMessage, PipelineProgressMessage
-from freemocap.core.types.type_overloads import TopicPublicationQueue, PipelineIdString, \
-    TopicSubscriptionQueue
+from freemocap.core.pipeline.posthoc.pipeline_phases import (
+    VideoNodePhase,
+    PosthocPipelineType,
+)
+from freemocap.core.pipeline.posthoc.progress_messages import (
+    VideoNodeProgressMessage,
+    PipelineProgressMessage,
+)
+from freemocap.core.types.type_overloads import (
+    TopicPublicationQueue,
+    PipelineIdString,
+    TopicSubscriptionQueue,
+)
 from freemocap.pubsub.pubsub_manager import PubSubTopicManager
 from freemocap.pubsub.pubsub_topics import VideoNodeOutputTopic, VideoNodeOutputMessage
 from freemocap.system.default_paths import ANNOTATED_VIDEOS_FOLDER_NAME
@@ -92,7 +102,9 @@ def _build_tracker(
         build_charuco_tracker,
         build_skeleton_onnx_session,
     )
-    from skellytracker.core.detectors.keypoint_detectors.rtmpose import RTMPoseDetectorConfig
+    from skellytracker.core.detectors.keypoint_detectors.rtmpose import (
+        RTMPoseDetectorConfig,
+    )
     from skellytracker.core.tracker.tracker import Tracker
 
     if _is_charuco_config(tracker_config):
@@ -106,9 +118,12 @@ def _build_tracker(
             MediaPipeSession,
             MediaPipeSessionConfig,
         )
+
         session = MediaPipeSession.create(MediaPipeSessionConfig())
         cpu_session = CpuSession.create(CpuSessionConfig())
-        tracker = Tracker.create(tracker_config, {"mediapipe": session, "cpu": cpu_session})
+        tracker = Tracker.create(
+            tracker_config, {"mediapipe": session, "cpu": cpu_session}
+        )
         return tracker, session
 
     model_name = "rtmw-x-l_256x192"
@@ -143,7 +158,9 @@ def _build_annotator(tracker_config: TrackerConfig):
             _CharucoObservationAnnotatorConfig(board_def=board_def)
         )
 
-    from freemocap.core.pipeline.posthoc.annotation_style import build_skeleton_stage_schema
+    from freemocap.core.pipeline.posthoc.annotation_style import (
+        build_skeleton_stage_schema,
+    )
     from freemocap.core.tracking.tracker_definitions import (
         MEDIAPIPE_WHOLEBODY_DEFINITION,
         RTMPOSE_WHOLEBODY_DEFINITION,
@@ -230,9 +247,7 @@ class VideoNode(SourceNode):
 
         existing_base_path: Path | None = None
         if output_path.exists():
-            existing_base_path = output_path.with_suffix(
-                f".prev{output_path.suffix}"
-            )
+            existing_base_path = output_path.with_suffix(f".prev{output_path.suffix}")
             if existing_base_path.exists():
                 existing_base_path.unlink()
             output_path.rename(existing_base_path)
@@ -327,13 +342,17 @@ class VideoNode(SourceNode):
             if save_annotated_video:
                 annotator = _build_annotator(detector_config)
 
-                annotated_output_path, prev_annotated_path = VideoNode._resolve_annotated_video_paths(
-                    recording_path=recording_path,
-                    video_path=video_path,
+                annotated_output_path, prev_annotated_path = (
+                    VideoNode._resolve_annotated_video_paths(
+                        recording_path=recording_path,
+                        video_path=video_path,
+                    )
                 )
 
                 if prev_annotated_path is not None:
-                    base_reader = cv2.VideoCapture(str(prev_annotated_path), cv2.CAP_FFMPEG)
+                    base_reader = cv2.VideoCapture(
+                        str(prev_annotated_path), cv2.CAP_FFMPEG
+                    )
 
                     if not base_reader.isOpened():
                         logger.warning(
@@ -366,7 +385,9 @@ class VideoNode(SourceNode):
                     video_writer.release()
 
                 if video_writer is None or not video_writer.isOpened():
-                    raise RuntimeError(f"Failed to create video writer for: {annotated_output_path}")
+                    raise RuntimeError(
+                        f"Failed to create video writer for: {annotated_output_path}"
+                    )
 
             logger.info(
                 f"VideoNode started for {video_path.stem}"
@@ -416,7 +437,9 @@ class VideoNode(SourceNode):
                         else:
                             annotation_base = image
 
-                        annotated_frame = annotator.annotate(annotation_base, observation)
+                        annotated_frame = annotator.annotate(
+                            annotation_base, observation
+                        )
                         video_writer.write(annotated_frame)
 
                     success, image = video_reader.read()
@@ -428,7 +451,9 @@ class VideoNode(SourceNode):
                             pipeline_id=node_pipeline_id,
                             pipeline_type=str(pipeline_type),
                             phase=VideoNodePhase.PROCESSING_IMAGES,
-                            progress_fraction=frame_number / frame_count if frame_count > 0 else 0.0,
+                            progress_fraction=frame_number / frame_count
+                            if frame_count > 0
+                            else 0.0,
                             detail=f"Camera {camera_id}: {frame_number}/{frame_count} frames",
                             recording_name=recording_path.name,
                             recording_path=str(recording_path),
@@ -438,7 +463,9 @@ class VideoNode(SourceNode):
                     pbar.update(1)
 
             if not success and frame_number != frame_count:
-                raise RuntimeError(f"Video {video_path.stem} decoded {frame_number} frames but header reports {frame_count}")
+                raise RuntimeError(
+                    f"Video {video_path.stem} decoded {frame_number} frames but header reports {frame_count}"
+                )
 
             logger.info(
                 f"VideoNode for {video_path.stem} finished reading {frame_number} frames"
@@ -455,7 +482,9 @@ class VideoNode(SourceNode):
                     pipeline_id=node_pipeline_id,
                     pipeline_type=str(pipeline_type),
                     phase=VideoNodePhase.FAILED,
-                    progress_fraction=frame_number / frame_count if frame_count > 0 else 0.0,
+                    progress_fraction=frame_number / frame_count
+                    if frame_count > 0
+                    else 0.0,
                     detail=f"{type(e).__name__}: {e}",
                     recording_name=recording_path.name,
                     recording_path=str(recording_path),
@@ -497,6 +526,7 @@ class VideoNode(SourceNode):
 
     def get_progress_messages(self) -> list[PipelineProgressMessage]:
         from queue import Empty
+
         messages: list[VideoNodeProgressMessage] = []
         while True:
             try:
@@ -536,7 +566,10 @@ def _build_recording_frame_cache(
         return None
 
     cache_by_recording_frame: dict[int, Observation] = {}
-    for recording_frame_number, connection_frame_number in recording_to_connection.items():
+    for (
+        recording_frame_number,
+        connection_frame_number,
+    ) in recording_to_connection.items():
         observation = cache_by_connection_frame.get(connection_frame_number)
         if observation is not None:
             cache_by_recording_frame[recording_frame_number] = replace(
@@ -651,7 +684,9 @@ def _load_recording_to_connection_frame_map(
         recording_name=recording_path.name,
         recording_directory=str(recording_path.parent),
     )
-    csv_path = Path(recording_info.camera_timestamps_file_path_from_camera_id(camera_id))
+    csv_path = Path(
+        recording_info.camera_timestamps_file_path_from_camera_id(camera_id)
+    )
     if not csv_path.exists():
         logger.warning(
             f"VideoNode [{camera_id}]: timestamps CSV not found at {csv_path} — "
@@ -690,7 +725,9 @@ def _get_observation(
         observation = cache[frame_number]
         return observation, state
 
-    from freemocap.core.tracking.tracker_factory import merge_mediapipe_hand_face_children
+    from freemocap.core.tracking.tracker_factory import (
+        merge_mediapipe_hand_face_children,
+    )
 
     observation, state = tracker.process_image(image, frame_number, state)
     merge_mediapipe_hand_face_children(observation)

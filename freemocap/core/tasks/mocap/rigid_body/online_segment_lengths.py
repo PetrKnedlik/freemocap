@@ -13,6 +13,7 @@ weighting, no age decay. The median is inherently robust to the occasional
 mis-triangulated frame, and lengths are measured only from really-observed
 (non-extrapolated) endpoints, so a hidden limb contributes nothing.
 """
+
 from __future__ import annotations
 
 from collections import deque
@@ -43,8 +44,12 @@ class RollingBoneLengths:
     bone_seeds: dict[str, float]
     window_s: float
 
-    _endpoints: dict[str, tuple[str, str]] = field(default_factory=dict, init=False, repr=False)
-    _windows: dict[str, deque[tuple[float, float]]] = field(default_factory=dict, init=False, repr=False)
+    _endpoints: dict[str, tuple[str, str]] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    _windows: dict[str, deque[tuple[float, float]]] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
     def __post_init__(self) -> None:
         for bone_key in self.bone_seeds:
@@ -75,7 +80,11 @@ class RollingBoneLengths:
             p = positions.get(parent)
             c = positions.get(child)
             if p is not None and c is not None:
-                length = float(np.linalg.norm(np.asarray(c, dtype=float) - np.asarray(p, dtype=float)))
+                length = float(
+                    np.linalg.norm(
+                        np.asarray(c, dtype=float) - np.asarray(p, dtype=float)
+                    )
+                )
                 if np.isfinite(length) and length > 0.0:
                     window.append((t, length))
             while window and window[0][0] < cutoff:

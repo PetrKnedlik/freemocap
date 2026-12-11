@@ -17,6 +17,7 @@ The task function signature must be:
 
 Additional task-specific kwargs are pre-bound via functools.partial.
 """
+
 import logging
 import multiprocessing
 from dataclasses import dataclass
@@ -30,12 +31,22 @@ from skellycam.core.types.type_overloads import CameraIdString, TopicSubscriptio
 
 from freemocap.core.pipeline.abcs.aggregator_node_abc import AggregatorNode
 from freemocap.core.pipeline.abcs.pipeline_ipc import PipelineIPC
-from freemocap.core.pipeline.posthoc.pipeline_phases import AggregatorPhase, PosthocPipelineType
+from freemocap.core.pipeline.posthoc.pipeline_phases import (
+    AggregatorPhase,
+    PosthocPipelineType,
+)
 from freemocap.core.pipeline.posthoc.task_progress_reporter import TaskProgressReporter
 from freemocap.core.pipeline.posthoc.video_group_helper import VideoMetadata
-from freemocap.core.types.type_overloads import PipelineIdString, FrameNumberInt, TopicPublicationQueue
+from freemocap.core.types.type_overloads import (
+    PipelineIdString,
+    FrameNumberInt,
+    TopicPublicationQueue,
+)
 from freemocap.pubsub.pubsub_manager import PubSubTopicManager
-from freemocap.core.pipeline.posthoc.progress_messages import AggregatorNodeProgressMessage, PipelineProgressMessage
+from freemocap.core.pipeline.posthoc.progress_messages import (
+    AggregatorNodeProgressMessage,
+    PipelineProgressMessage,
+)
 from freemocap.pubsub.pubsub_topics import (
     VideoNodeOutputMessage,
     VideoNodeOutputTopic,
@@ -55,16 +66,16 @@ class PosthocAggregationNode(AggregatorNode):
 
     @classmethod
     def create(
-            cls,
-            *,
-            aggregation_task_fn: PosthocAggregationNodeTaskFn,
-            video_metadata: dict[CameraIdString, VideoMetadata],
-            pipeline_id: PipelineIdString,
-            pipeline_type: PosthocPipelineType,
-            recording_info: RecordingInfo,
-            worker_registry: WorkerRegistry,
-            ipc: PipelineIPC,
-            pubsub: PubSubTopicManager,
+        cls,
+        *,
+        aggregation_task_fn: PosthocAggregationNodeTaskFn,
+        video_metadata: dict[CameraIdString, VideoMetadata],
+        pipeline_id: PipelineIdString,
+        pipeline_type: PosthocPipelineType,
+        recording_info: RecordingInfo,
+        worker_registry: WorkerRegistry,
+        ipc: PipelineIPC,
+        pubsub: PubSubTopicManager,
     ) -> "PosthocAggregationNode":
         _progress_queue: multiprocessing.queues.Queue = multiprocessing.Queue()
         shutdown_self_flag, worker = cls._create_worker(
@@ -93,16 +104,16 @@ class PosthocAggregationNode(AggregatorNode):
 
     @staticmethod
     def _run(
-            *,
-            aggregation_task_fn: PosthocAggregationNodeTaskFn,
-            pipeline_id: PipelineIdString,
-            pipeline_type: PosthocPipelineType,
-            recording_info: RecordingInfo,
-            video_metadata: dict[CameraIdString, VideoMetadata],
-            ipc: PipelineIPC,
-            shutdown_self_flag: Synchronized,
-            video_node_output_subscription: TopicSubscriptionQueue,
-            aggregator_progress_pub: TopicPublicationQueue,
+        *,
+        aggregation_task_fn: PosthocAggregationNodeTaskFn,
+        pipeline_id: PipelineIdString,
+        pipeline_type: PosthocPipelineType,
+        recording_info: RecordingInfo,
+        video_metadata: dict[CameraIdString, VideoMetadata],
+        ipc: PipelineIPC,
+        shutdown_self_flag: Synchronized,
+        video_node_output_subscription: TopicSubscriptionQueue,
+        aggregator_progress_pub: TopicPublicationQueue,
     ) -> None:
 
         rec_path = Path(recording_info.full_recording_path)
@@ -122,26 +133,32 @@ class PosthocAggregationNode(AggregatorNode):
         camera_ids = list(video_metadata.keys())
         total_expected = len(frame_numbers) * len(camera_ids)
 
-        aggregator_progress_pub.put(AggregatorNodeProgressMessage(
-            pipeline_id=pipeline_id,
-            pipeline_type=str(pipeline_type),
-            phase=AggregatorPhase.COLLECTING_CAMERA_OUTPUT,
-            progress_fraction=0.0,
-            detail=f"Collecting observations from {len(camera_ids)} cameras ({total_expected} total)",
-            recording_name=rec_name,
-            recording_path=rec_path_str,
-        ))
+        aggregator_progress_pub.put(
+            AggregatorNodeProgressMessage(
+                pipeline_id=pipeline_id,
+                pipeline_type=str(pipeline_type),
+                phase=AggregatorPhase.COLLECTING_CAMERA_OUTPUT,
+                progress_fraction=0.0,
+                detail=f"Collecting observations from {len(camera_ids)} cameras ({total_expected} total)",
+                recording_name=rec_name,
+                recording_path=rec_path_str,
+            )
+        )
         logger.debug(
             f"PosthocAggregationNode [{pipeline_id}] starting — "
             f"expecting {len(frame_numbers)} frames × {len(camera_ids)} cameras "
             f"= {total_expected} outputs"
         )
 
-        video_outputs_by_frame: dict[FrameNumberInt, dict[CameraIdString, VideoNodeOutputMessage | None]] = {
+        video_outputs_by_frame: dict[
+            FrameNumberInt, dict[CameraIdString, VideoNodeOutputMessage | None]
+        ] = {
             frame_number: {cam: None for cam in camera_ids}
             for frame_number in frame_numbers
         }
-        got_all_by_frame: dict[FrameNumberInt, bool] = {frame_number: False for frame_number in frame_numbers}
+        got_all_by_frame: dict[FrameNumberInt, bool] = {
+            frame_number: False for frame_number in frame_numbers
+        }
         received_count: int = 0
 
         _error_occurred = True  # pessimistic; cleared to False only on clean completion
@@ -155,7 +172,9 @@ class PosthocAggregationNode(AggregatorNode):
             ) as pbar:
                 while not shutdown_self_flag.value and ipc.should_continue:
                     try:
-                        msg: VideoNodeOutputMessage = video_node_output_subscription.get(timeout=0.001)
+                        msg: VideoNodeOutputMessage = (
+                            video_node_output_subscription.get(timeout=0.001)
+                        )
                     except Empty:
                         continue
 
@@ -176,26 +195,32 @@ class PosthocAggregationNode(AggregatorNode):
 
                     update_interval = max(1, total_expected // 50)
                     if received_count % update_interval == 0:
-                        aggregator_progress_pub.put(AggregatorNodeProgressMessage(
-                            pipeline_id=pipeline_id,
-                            pipeline_type=str(pipeline_type),
-                            phase=AggregatorPhase.COLLECTING_CAMERA_OUTPUT,
-                            progress_fraction=received_count / total_expected,
-                            detail=f"Collecting observations {received_count}/{total_expected}",
-                            recording_name=rec_name,
-                            recording_path=rec_path_str,
-                        ))
+                        aggregator_progress_pub.put(
+                            AggregatorNodeProgressMessage(
+                                pipeline_id=pipeline_id,
+                                pipeline_type=str(pipeline_type),
+                                phase=AggregatorPhase.COLLECTING_CAMERA_OUTPUT,
+                                progress_fraction=received_count / total_expected,
+                                detail=f"Collecting observations {received_count}/{total_expected}",
+                                recording_name=rec_name,
+                                recording_path=rec_path_str,
+                            )
+                        )
 
                     if all(
-                            isinstance(v, VideoNodeOutputMessage)
-                            for v in video_outputs_by_frame[msg.frame_number].values()
+                        isinstance(v, VideoNodeOutputMessage)
+                        for v in video_outputs_by_frame[msg.frame_number].values()
                     ):
                         got_all_by_frame[msg.frame_number] = True
 
                     if all(got_all_by_frame.values()):
                         break
 
-            missing_frames = [frame_number for frame_number, complete in got_all_by_frame.items() if not complete]
+            missing_frames = [
+                frame_number
+                for frame_number, complete in got_all_by_frame.items()
+                if not complete
+            ]
             if missing_frames:
                 raise RuntimeError(
                     f"Pipeline {pipeline_id} ended with {len(missing_frames)} missing frames out of {total_expected}, "
@@ -203,7 +228,9 @@ class PosthocAggregationNode(AggregatorNode):
                     f"should_continue={ipc.should_continue})"
                 )
 
-            logger.info(f"PosthocAggregationNode [{pipeline_id}] — all frames collected")
+            logger.info(
+                f"PosthocAggregationNode [{pipeline_id}] — all frames collected"
+            )
 
             observations_by_frame: list[dict[CameraIdString, object]] = []
             for frame_number in frame_numbers:
@@ -247,15 +274,17 @@ class PosthocAggregationNode(AggregatorNode):
                 exc_info=True,
             )
             _error_occurred = True
-            aggregator_progress_pub.put(AggregatorNodeProgressMessage(
-                pipeline_id=pipeline_id,
-                pipeline_type=str(pipeline_type),
-                phase=AggregatorPhase.FAILED,
-                progress_fraction=0.0,
-                detail=f"{type(e).__name__}: {e}",
-                recording_name=rec_name,
-                recording_path=rec_path_str,
-            ))
+            aggregator_progress_pub.put(
+                AggregatorNodeProgressMessage(
+                    pipeline_id=pipeline_id,
+                    pipeline_type=str(pipeline_type),
+                    phase=AggregatorPhase.FAILED,
+                    progress_fraction=0.0,
+                    detail=f"{type(e).__name__}: {e}",
+                    recording_name=rec_name,
+                    recording_path=rec_path_str,
+                )
+            )
             ipc.shutdown_pipeline()
             # Do NOT re-raise: an unhandled exception here kills the worker, and the WorkerRegistry
             # child monitor treats that as a fatal failure and shuts down the parent server.
@@ -263,20 +292,21 @@ class PosthocAggregationNode(AggregatorNode):
             # display a meaningful message to the user.
         finally:
             if not _error_occurred:
-                aggregator_progress_pub.put(AggregatorNodeProgressMessage(
-                    pipeline_id=pipeline_id,
-                    pipeline_type=str(pipeline_type),
-                    phase=AggregatorPhase.COMPLETE,
-                    progress_fraction=1.0,
-                    recording_name=rec_name,
-                    recording_path=rec_path_str,
-                ))
-            logger.debug(
-                f"PosthocAggregationNode [{pipeline_id}] exiting"
-            )
+                aggregator_progress_pub.put(
+                    AggregatorNodeProgressMessage(
+                        pipeline_id=pipeline_id,
+                        pipeline_type=str(pipeline_type),
+                        phase=AggregatorPhase.COMPLETE,
+                        progress_fraction=1.0,
+                        recording_name=rec_name,
+                        recording_path=rec_path_str,
+                    )
+                )
+            logger.debug(f"PosthocAggregationNode [{pipeline_id}] exiting")
 
     def get_progress_messages(self) -> list[PipelineProgressMessage]:
         from queue import Empty
+
         messages: list[AggregatorNodeProgressMessage] = []
         while True:
             try:

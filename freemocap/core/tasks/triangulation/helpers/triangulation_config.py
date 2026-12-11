@@ -1,7 +1,10 @@
 from pydantic import BaseModel, ConfigDict, Field
 
-from freemocap.core.tasks.triangulation.helpers.default_triangulation_values import DEFAULT_MIN_CAMERAS, \
-    DEFAULT_MAX_CAMERAS_TO_DROP, DEFAULT_TARGET_REPROJECTION_ERROR
+from freemocap.core.tasks.triangulation.helpers.default_triangulation_values import (
+    DEFAULT_MIN_CAMERAS,
+    DEFAULT_MAX_CAMERAS_TO_DROP,
+    DEFAULT_TARGET_REPROJECTION_ERROR,
+)
 
 
 class TriangulationConfig(BaseModel):

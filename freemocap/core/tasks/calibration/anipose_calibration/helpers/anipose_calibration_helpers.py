@@ -10,7 +10,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 from skellycam.core.types.type_overloads import CameraIdString
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 
 from freemocap.core.tasks.calibration.anipose_calibration.helpers.camera_model_solver_ops import (
     apply_extrinsics,
@@ -18,14 +20,18 @@ from freemocap.core.tasks.calibration.anipose_calibration.helpers.camera_model_s
     stack_translations,
 )
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
-from freemocap.core.tasks.calibration.shared.groundplane_alignment import GroundPlaneResult
+from freemocap.core.tasks.calibration.shared.groundplane_alignment import (
+    GroundPlaneResult,
+)
 from freemocap.core.tasks.calibration.shared.groundplane_math import (
     CharucoGeometryError,
     CharucoStabilityError,
     CharucoVisibilityError,
     estimate_board_groundplane,
 )
-from freemocap.core.tasks.calibration.shared.interpolate_trajectories import interpolate_trajectory_data
+from freemocap.core.tasks.calibration.shared.interpolate_trajectories import (
+    interpolate_trajectory_data,
+)
 from freemocap.core.tracking.observation_buffer import ObservationBuffer
 
 logger = logging.getLogger(__name__)
@@ -69,7 +75,9 @@ def set_charuco_board_as_groundplane(
     recording_folder_path: "Path | None" = None,
 ) -> tuple[list[CameraModel], GroundPlaneSuccess, GroundPlaneResult | None]:
     """Set the charuco board plane as the world groundplane."""
-    from freemocap.core.tasks.calibration.anipose_calibration.helpers.bundle_adjust import triangulate
+    from freemocap.core.tasks.calibration.anipose_calibration.helpers.bundle_adjust import (
+        triangulate,
+    )
 
     logger.info("Getting 2D Charuco data")
     data2d_by_camera: dict[CameraIdString, np.ndarray] = {}
@@ -79,10 +87,16 @@ def set_charuco_board_as_groundplane(
     for camera_id, buf in observation_buffers.items():
         for obs in buf.observations:
             if "charuco" not in obs.stages:
-                raise TypeError(f"Buffer for camera ID {camera_id} contains non-charuco observations.")
+                raise TypeError(
+                    f"Buffer for camera ID {camera_id} contains non-charuco observations."
+                )
         # (frames, n_corners, 3) — xyz with z=0 for 2D detections
-        data2d_fr_id_xyc = buf.to_stage_array("charuco", n_points=board.n_corners).copy()
-        logger.info(f"Processing camera ID: {camera_id} with 2D data shape: {data2d_fr_id_xyc.shape}")
+        data2d_fr_id_xyc = buf.to_stage_array(
+            "charuco", n_points=board.n_corners
+        ).copy()
+        logger.info(
+            f"Processing camera ID: {camera_id} with 2D data shape: {data2d_fr_id_xyc.shape}"
+        )
         data2d_by_camera[camera_id] = data2d_fr_id_xyc[..., :2]
 
     charuco2d_cam_fr_id_xy = np.stack(list(data2d_by_camera.values()), axis=0)
@@ -96,7 +110,9 @@ def set_charuco_board_as_groundplane(
     logger.info("Getting 3d Charuco data")
     charuco_3d_flat = triangulate(cameras, charuco_2d_flat)
     charuco3d_fr_id_xyz = charuco_3d_flat.reshape(num_frames, num_tracked_points, 3)
-    logger.info(f"Charuco 3d data reconstructed with shape: {charuco3d_fr_id_xyz.shape}")
+    logger.info(
+        f"Charuco 3d data reconstructed with shape: {charuco3d_fr_id_xyz.shape}"
+    )
 
     camera_centers = np.array(
         [
@@ -136,10 +152,14 @@ def set_charuco_board_as_groundplane(
 
     charuco_3d_flat = triangulate(cameras, charuco_2d_flat)
     charuco3d_fr_id_xyz = charuco_3d_flat.reshape(num_frames, num_tracked_points, 3)
-    charuco_3d_xyz_interpolated = interpolate_trajectory_data(trajectory_data=charuco3d_fr_id_xyz)
+    charuco_3d_xyz_interpolated = interpolate_trajectory_data(
+        trajectory_data=charuco3d_fr_id_xyz
+    )
 
     if recording_folder_path is not None:
-        charuco_save_path = Path(recording_folder_path) / "output_data" / "charuco_3d_xyz.npy"
+        charuco_save_path = (
+            Path(recording_folder_path) / "output_data" / "charuco_3d_xyz.npy"
+        )
         charuco_save_path.parent.mkdir(parents=True, exist_ok=True)
         np.save(charuco_save_path, charuco_3d_xyz_interpolated)
         logger.info(f"Charuco 3d data saved to {charuco_save_path}")

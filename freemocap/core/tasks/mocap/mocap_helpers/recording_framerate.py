@@ -17,6 +17,7 @@ first - it's a single field read instead of a full CSV re-parse. Older recording
 until skellycam's `RecordingTimestampsStats.to_json` bug is fixed, current ones too) can
 have an empty stats.json, so the CSV median below remains as a fallback.
 """
+
 import json
 import logging
 from pathlib import Path
@@ -79,7 +80,9 @@ def _framerate_from_stats_json(recording_path: Path) -> tuple[float, Path] | Non
 
 
 def _median_framerate_from_csv(csv_path: Path) -> float | None:
-    values = pd.read_csv(csv_path, usecols=[_FRAMERATE_COLUMN])[_FRAMERATE_COLUMN].dropna()
+    values = pd.read_csv(csv_path, usecols=[_FRAMERATE_COLUMN])[
+        _FRAMERATE_COLUMN
+    ].dropna()
     values = values[values > 0]
     if len(values) < _MIN_SAMPLES:
         return None
@@ -102,13 +105,19 @@ def get_recording_framerate(recording_path: str | Path) -> float | None:
         framerate, json_path = from_json
         low, high = _PLAUSIBLE_FPS
         if low <= framerate <= high:
-            logger.info(f"Derived recording framerate: {framerate:.3f} fps (from {json_path.name})")
+            logger.info(
+                f"Derived recording framerate: {framerate:.3f} fps (from {json_path.name})"
+            )
             return framerate
-        logger.warning(f"Derived implausible framerate {framerate:.2f} fps from {json_path}; falling back to CSV")
+        logger.warning(
+            f"Derived implausible framerate {framerate:.2f} fps from {json_path}; falling back to CSV"
+        )
 
     csv_path = _find_timestamp_csv(recording_path)
     if csv_path is None:
-        logger.warning(f"No timestamps CSV found under {recording_path}; cannot determine framerate")
+        logger.warning(
+            f"No timestamps CSV found under {recording_path}; cannot determine framerate"
+        )
         return None
 
     framerate = _median_framerate_from_csv(csv_path)
@@ -118,8 +127,12 @@ def get_recording_framerate(recording_path: str | Path) -> float | None:
 
     low, high = _PLAUSIBLE_FPS
     if not (low <= framerate <= high):
-        logger.warning(f"Derived implausible framerate {framerate:.2f} fps from {csv_path}; ignoring")
+        logger.warning(
+            f"Derived implausible framerate {framerate:.2f} fps from {csv_path}; ignoring"
+        )
         return None
 
-    logger.info(f"Derived recording framerate: {framerate:.3f} fps (from {csv_path.name})")
+    logger.info(
+        f"Derived recording framerate: {framerate:.3f} fps (from {csv_path.name})"
+    )
     return framerate

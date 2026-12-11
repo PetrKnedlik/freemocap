@@ -6,6 +6,7 @@ class WebsocketMessageType(str, enum.Enum):
 
     Inherits from str so it serializes to its string value in JSON automatically.
     """
+
     FRONTEND_PAYLOAD = "frontend_payload"
     FRAMERATE_UPDATE = "framerate_update"
     POSTHOC_PROGRESS = "posthoc_progress"

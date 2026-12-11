@@ -6,6 +6,7 @@ realtime frames the pipeline dropped leave GAPS rather than shifting every later
 observation onto the wrong recorded video frame. (Keying by arrival order was the
 original defect: it silently mis-aligned the cache to the calibration videos.)
 """
+
 import pickle
 from pathlib import Path
 
@@ -13,7 +14,9 @@ import numpy as np
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
 from skellytracker.core.data_primitives.keypoints import Keypoints
 from skellytracker.core.data_primitives.observation import Observation, StageObservation
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 
 from freemocap.core.pipeline.realtime.charuco_recorder_node import (
     CACHE_FILENAME,
@@ -30,7 +33,12 @@ _CHARUCO_CORNER_NAMES = tuple(f"CharucoCorner-{i}" for i in range(4))
 
 def make_detected_charuco_observation(frame_number: int = 0) -> Observation:
     xyz = np.array(
-        [[100.0, 200.0, 0.0], [150.0, 200.0, 0.0], [200.0, 200.0, 0.0], [250.0, 200.0, 0.0]],
+        [
+            [100.0, 200.0, 0.0],
+            [150.0, 200.0, 0.0],
+            [200.0, 200.0, 0.0],
+            [250.0, 200.0, 0.0],
+        ],
         dtype=np.float64,
     )
     visibility = np.ones(4, dtype=np.float64)
@@ -57,6 +65,7 @@ def make_empty_charuco_observation(frame_number: int = 0) -> Observation:
 # Tests
 # ---------------------------------------------------------------------------
 
+
 class TestCharucoRecorderFlush:
     def test_module_imports(self):
         assert CACHE_FILENAME == "charuco_observations_realtime.pkl"
@@ -80,12 +89,16 @@ class TestCharucoRecorderFlush:
             },
         }
         recording_info = RecordingInfo(
-            recording_directory=str(tmp_path), recording_name="rec", mic_device_index=-1,
+            recording_directory=str(tmp_path),
+            recording_name="rec",
+            mic_device_index=-1,
         )
 
         _flush_buffer(buffer=buffer, recording_info=recording_info, board_config=board)
 
-        cache_path = Path(recording_info.full_recording_path) / "output_data" / CACHE_FILENAME
+        cache_path = (
+            Path(recording_info.full_recording_path) / "output_data" / CACHE_FILENAME
+        )
         assert cache_path.exists()
         with open(cache_path, "rb") as f:
             data = pickle.load(f)
@@ -105,12 +118,20 @@ class TestCharucoRecorderFlush:
     def test_flush_empty_buffer_writes_empty_cache(self, tmp_path):
         board = CharucoBoardDefinition.create_test_data_7x5()
         recording_info = RecordingInfo(
-            recording_directory=str(tmp_path), recording_name="rec", mic_device_index=-1,
+            recording_directory=str(tmp_path),
+            recording_name="rec",
+            mic_device_index=-1,
         )
 
-        _flush_buffer(buffer={"cam_0": {}, "cam_1": {}}, recording_info=recording_info, board_config=board)
+        _flush_buffer(
+            buffer={"cam_0": {}, "cam_1": {}},
+            recording_info=recording_info,
+            board_config=board,
+        )
 
-        cache_path = Path(recording_info.full_recording_path) / "output_data" / CACHE_FILENAME
+        cache_path = (
+            Path(recording_info.full_recording_path) / "output_data" / CACHE_FILENAME
+        )
         assert cache_path.exists()
         with open(cache_path, "rb") as f:
             data = pickle.load(f)

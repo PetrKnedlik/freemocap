@@ -8,15 +8,23 @@ Ported from the recently-added subset-ensemble outlier-rejection routine
 in `OLD-capture_volume_calibration/anipose_camera_calibration/freemocap_anipose.py`.
 Algorithm unchanged; only signatures, naming, and type hints were updated.
 """
+
 import itertools
 
 import numpy as np
 from numpy.typing import NDArray
 
-from freemocap.core.tasks.triangulation.helpers.default_triangulation_values import DEFAULT_MIN_CAMERAS, \
-    DEFAULT_MAX_CAMERAS_TO_DROP, DEFAULT_TARGET_REPROJECTION_ERROR
-from freemocap.core.tasks.triangulation.helpers.project_point_to_camera import project_point_to_camera
-from freemocap.core.tasks.triangulation.helpers.triangulate_simple import triangulate_simple
+from freemocap.core.tasks.triangulation.helpers.default_triangulation_values import (
+    DEFAULT_MIN_CAMERAS,
+    DEFAULT_MAX_CAMERAS_TO_DROP,
+    DEFAULT_TARGET_REPROJECTION_ERROR,
+)
+from freemocap.core.tasks.triangulation.helpers.project_point_to_camera import (
+    project_point_to_camera,
+)
+from freemocap.core.tasks.triangulation.helpers.triangulate_simple import (
+    triangulate_simple,
+)
 
 _WEIGHT_DECAY_K: float = 5.0
 
@@ -71,7 +79,9 @@ def triangulate_with_outlier_rejection(
     best_p3d, best_error = default_p3d, default_mean_error
     best_camera_combo: list[int] = list(local_indices)
 
-    default_weight = float(np.exp(-_WEIGHT_DECAY_K * default_mean_error / target_reprojection_error))
+    default_weight = float(
+        np.exp(-_WEIGHT_DECAY_K * default_mean_error / target_reprojection_error)
+    )
     weighted_p3d_sum = default_weight * default_p3d
     total_weight = default_weight
     normalized_camera_weights[:] += default_weight
@@ -81,14 +91,17 @@ def triangulate_with_outlier_rejection(
         if selected_camera_count < minimum_cameras_for_triangulation:
             break
 
-        combinations = list(itertools.combinations(local_indices, selected_camera_count))
+        combinations = list(
+            itertools.combinations(local_indices, selected_camera_count)
+        )
         for combo in combinations:
             kept_local_indices = list(combo)
             candidate_pts = points_2d[kept_local_indices]
             candidate_cams = extrinsics_mats[kept_local_indices]
 
             candidate_p3d = triangulate_simple(
-                points=candidate_pts, extrinsics_mats=candidate_cams,
+                points=candidate_pts,
+                extrinsics_mats=candidate_cams,
             )
             candidate_proj = np.array(
                 [
@@ -99,7 +112,11 @@ def triangulate_with_outlier_rejection(
             candidate_errors = np.linalg.norm(candidate_proj - candidate_pts, axis=1)
             candidate_mean_error = float(np.mean(candidate_errors))
 
-            weight = float(np.exp(-_WEIGHT_DECAY_K * candidate_mean_error / target_reprojection_error))
+            weight = float(
+                np.exp(
+                    -_WEIGHT_DECAY_K * candidate_mean_error / target_reprojection_error
+                )
+            )
             weighted_p3d_sum = weighted_p3d_sum + weight * candidate_p3d
             total_weight += weight
             normalized_camera_weights[kept_local_indices] += weight

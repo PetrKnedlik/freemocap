@@ -3,6 +3,7 @@
 Collects per-frame Observation objects from the new skellytracker API and
 provides array-conversion helpers used by triangulation and calibration tasks.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -29,9 +30,13 @@ class ObservationBuffer:
         Equivalent to the old BaseRecorder.to_array which called
         observation.to_2d_array() (which itself returned full xyz).
         """
-        return np.stack([obs.to_keypoints().xyz for obs in self.observations]).astype(np.float64)
+        return np.stack([obs.to_keypoints().xyz for obs in self.observations]).astype(
+            np.float64
+        )
 
-    def to_stage_array(self, stage_name: str, n_points: int | None = None) -> NDArray[np.float64]:
+    def to_stage_array(
+        self, stage_name: str, n_points: int | None = None
+    ) -> NDArray[np.float64]:
         """Return (frames, n_points, 3) array from a single named stage.
 
         Undetected points have visibility=0 in the source and NaN xy in the

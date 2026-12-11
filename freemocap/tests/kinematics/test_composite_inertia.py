@@ -23,8 +23,8 @@ def test_point_mass_pair_on_x_axis():
 def test_principal_axes_and_moments_diagonal():
     inertia = np.diag([2.0, 5.0, 9.0])
     moments, axes = principal_axes_and_moments(inertia)
-    assert np.allclose(moments, [2.0, 5.0, 9.0])      # ascending
-    assert np.allclose(np.abs(axes), np.eye(3))        # axis-aligned (up to sign)
+    assert np.allclose(moments, [2.0, 5.0, 9.0])  # ascending
+    assert np.allclose(np.abs(axes), np.eye(3))  # axis-aligned (up to sign)
 
 
 def test_equimomental_semi_axes_uniform_sphere():

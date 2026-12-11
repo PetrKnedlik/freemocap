@@ -6,12 +6,17 @@ tracker configuration changes. Carries every active tracker's
 `TrackerDefinition` so the frontend can render points and connections
 without hardcoding any tracker schema.
 """
+
 from typing import Any
 
 import msgspec
 
 from freemocap.api.websocket.websocket_message_types import WebsocketMessageType
-from freemocap.core.tracking.tracker_definitions import TrackerDefinition, RTMPOSE_WHOLEBODY_DEFINITION, MEDIAPIPE_WHOLEBODY_DEFINITION
+from freemocap.core.tracking.tracker_definitions import (
+    TrackerDefinition,
+    RTMPOSE_WHOLEBODY_DEFINITION,
+    MEDIAPIPE_WHOLEBODY_DEFINITION,
+)
 
 
 class TrackerSchemasMessage(msgspec.Struct):
@@ -21,6 +26,7 @@ class TrackerSchemasMessage(msgspec.Struct):
     carry arbitrary Pydantic models directly. The frontend treats the inner
     dicts as the canonical TS ``TrackerDefinition`` shape.
     """
+
     schemas: dict[str, dict[str, Any]]
     message_type: WebsocketMessageType = WebsocketMessageType.TRACKER_SCHEMAS
 
@@ -35,8 +41,7 @@ def _build_canonical_schema(
     connections: tuple[tuple[str, str], ...] = ()
     if segment_connections is not None:
         connections = tuple(
-            (conn["proximal"], conn["distal"])
-            for conn in segment_connections.values()
+            (conn["proximal"], conn["distal"]) for conn in segment_connections.values()
         )
     return TrackerDefinition(
         name=name,

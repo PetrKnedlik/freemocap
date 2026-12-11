@@ -5,6 +5,7 @@ Uses MockCameraGroup + drive_realtime_lockstep to simulate a realtime pipeline
 processing freemocap_test_data (7x5 charuco board, 3 cameras, 222 frames).
 Verifies the cache file is written and produces equivalent calibration results.
 """
+
 import logging
 import multiprocessing
 import pickle
@@ -15,15 +16,23 @@ import pytest
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
 from skellycam.core.ipc.process_management.managed_worker import WorkerMode
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 
 from freemocap.core.pipeline.realtime.camera_node_config import CameraNodeConfig
 from freemocap.core.pipeline.realtime.realtime_aggregator_node_config import (
     RealtimeAggregatorNodeConfig,
 )
-from freemocap.core.pipeline.realtime.realtime_pipeline_config import RealtimePipelineConfig
-from freemocap.core.pipeline.realtime.realtime_pipeline_manager import RealtimePipelineManager
-from freemocap.core.tasks.calibration.calibration_task_config import PosthocCalibrationPipelineConfig
+from freemocap.core.pipeline.realtime.realtime_pipeline_config import (
+    RealtimePipelineConfig,
+)
+from freemocap.core.pipeline.realtime.realtime_pipeline_manager import (
+    RealtimePipelineManager,
+)
+from freemocap.core.tasks.calibration.calibration_task_config import (
+    PosthocCalibrationPipelineConfig,
+)
 from freemocap.core.tasks.calibration.shared.calibration_paths import (
     get_last_successful_calibration_toml_path,
 )
@@ -40,7 +49,9 @@ logger = logging.getLogger(__name__)
 CACHE_FILENAME = "charuco_observations_realtime.pkl"
 
 
-def _build_charuco_pipeline_config(charuco_board: CharucoBoardDefinition) -> RealtimePipelineConfig:
+def _build_charuco_pipeline_config(
+    charuco_board: CharucoBoardDefinition,
+) -> RealtimePipelineConfig:
     """Build a pipeline config with charuco tracking enabled, skeleton disabled."""
     camera_node_config = CameraNodeConfig(
         worker_mode=WorkerMode.THREAD,
@@ -85,7 +96,9 @@ class TestCalibrationCacheE2E:
             logger.info(f"Removed stale cache: {cache_path}")
 
         kill_flag = multiprocessing.Value("b", False)
-        registry = WorkerRegistry(global_kill_flag=kill_flag, worker_mode=WorkerMode.THREAD)
+        registry = WorkerRegistry(
+            global_kill_flag=kill_flag, worker_mode=WorkerMode.THREAD
+        )
 
         config = _build_charuco_pipeline_config(charuco_board_7x5)
         mock = MockCameraGroup.create(
@@ -99,7 +112,9 @@ class TestCalibrationCacheE2E:
 
         manager = RealtimePipelineManager(worker_registry=registry)
         try:
-            pipeline = manager.create_pipeline(camera_group=mock, pipeline_config=config)
+            pipeline = manager.create_pipeline(
+                camera_group=mock, pipeline_config=config
+            )
             logger.info(f"RealtimePipeline [{pipeline.id}] created")
 
             # Verify CharucoRecorderNode was created
@@ -152,9 +167,7 @@ class TestCalibrationCacheE2E:
             time.sleep(0.5)
 
             # Verify cache file exists
-            assert cache_path.exists(), (
-                f"Cache file not written at {cache_path}"
-            )
+            assert cache_path.exists(), f"Cache file not written at {cache_path}"
             file_size_kb = cache_path.stat().st_size / 1024
             logger.info(f"Cache file exists: {cache_path} ({file_size_kb:.1f} KB)")
 
@@ -163,7 +176,9 @@ class TestCalibrationCacheE2E:
                 cache_data = pickle.load(f)
 
             assert "observations" in cache_data, "Cache missing 'observations' key"
-            assert "board_definition" in cache_data, "Cache missing 'board_definition' key"
+            assert "board_definition" in cache_data, (
+                "Cache missing 'board_definition' key"
+            )
             assert "frame_range" in cache_data, "Cache missing 'frame_range' key"
 
             observations = cache_data["observations"]
@@ -186,8 +201,10 @@ class TestCalibrationCacheE2E:
                 )
                 total_frames = max(total_frames, len(obs_by_connection_frame))
                 detected = sum(
-                    1 for obs in obs_by_connection_frame.values()
-                    if obs is not None and obs.stages.get("charuco") is not None
+                    1
+                    for obs in obs_by_connection_frame.values()
+                    if obs is not None
+                    and obs.stages.get("charuco") is not None
                     and obs.stages["charuco"].keypoints is not None
                 )
                 total_detected += detected
@@ -246,9 +263,7 @@ class TestCalibrationCacheE2E:
         logger.info(f"Calibration with cache completed in {elapsed:.1f}s")
 
         toml_path = get_last_successful_calibration_toml_path()
-        assert toml_path.exists(), (
-            f"Calibration TOML not found at {toml_path}"
-        )
+        assert toml_path.exists(), f"Calibration TOML not found at {toml_path}"
         size_kb = toml_path.stat().st_size / 1024
         logger.info(f"Calibration TOML written: {toml_path} ({size_kb:.1f} KB)")
 

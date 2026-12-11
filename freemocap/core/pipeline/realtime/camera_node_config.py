@@ -10,8 +10,12 @@ from skellytracker.core.detectors.keypoint_detectors.charuco import (
 from skellytracker.core.detectors.keypoint_detectors.mediapipe.mediapipe_model_manager import (
     MediapipePoseModelComplexity,
 )
-from skellytracker.core.detectors.keypoint_detectors.rtmpose import RTMPoseDetectorConfig
-from skellytracker.core.detectors.object_detectors.yolox import YoloxPersonDetectorConfig
+from skellytracker.core.detectors.keypoint_detectors.rtmpose import (
+    RTMPoseDetectorConfig,
+)
+from skellytracker.core.detectors.object_detectors.yolox import (
+    YoloxPersonDetectorConfig,
+)
 from skellytracker.core.temporal_processing.temporal_processing_config import (
     BBoxPolicyConfig,
     BBoxSmoothingConfig,
@@ -66,10 +70,14 @@ class CameraNodeConfig(BaseModel):
     skeleton_tracking_enabled: bool = True
     detector_type: Literal["rtmpose", "mediapipe"] = "rtmpose"
     # RTMPose config (only used when detector_type="rtmpose")
-    rtmpose_model_name: Literal["rtmw-x-l_256x192", "rtmw-x-l_384x288", "rtmw-l-m_256x192"] = "rtmw-x-l_256x192"
+    rtmpose_model_name: Literal[
+        "rtmw-x-l_256x192", "rtmw-x-l_384x288", "rtmw-l-m_256x192"
+    ] = "rtmw-x-l_256x192"
     rtmpose_confidence_threshold: float = 0.0025
     # MediaPipe config (only used when detector_type="mediapipe")
-    mediapipe_model_complexity: MediapipePoseModelComplexity = MediapipePoseModelComplexity.LITE
+    mediapipe_model_complexity: MediapipePoseModelComplexity = (
+        MediapipePoseModelComplexity.LITE
+    )
     mediapipe_detection_confidence: float = 0.5
     mediapipe_presence_confidence: float = 0.5
     mediapipe_tracking_confidence: float = 0.5
@@ -119,5 +127,7 @@ class CameraNodeConfig(BaseModel):
         RealtimePipeline, posthoc video_node reprocessing) reads the board out
         of via stages[0].keypoint_detectors[0].board.
         """
-        self.charuco_tracker_config = _charuco_tracker_config_for_board(self.charuco_board)
+        self.charuco_tracker_config = _charuco_tracker_config_for_board(
+            self.charuco_board
+        )
         return self

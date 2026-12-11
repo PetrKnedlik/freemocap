@@ -153,10 +153,7 @@ class OneEuroFilter3D:
         """Return filtered 3D position. ``t`` must be strictly increasing."""
         if x.shape != (3,):
             raise ValueError(f"Expected shape (3,), got {x.shape}")
-        return np.array([
-            self._filters[i](t=t, x=float(x[i]))
-            for i in range(3)
-        ])
+        return np.array([self._filters[i](t=t, x=float(x[i])) for i in range(3)])
 
     def predict(self, *, t: float, velocity_decay: float) -> np.ndarray:
         """Extrapolate 3D position using stored filtered velocities.
@@ -171,7 +168,9 @@ class OneEuroFilter3D:
         Returns:
             Predicted (3,) position array.
         """
-        return np.array([
-            self._filters[i].predict(t=t, velocity_decay=velocity_decay)
-            for i in range(3)
-        ])
+        return np.array(
+            [
+                self._filters[i].predict(t=t, velocity_decay=velocity_decay)
+                for i in range(3)
+            ]
+        )

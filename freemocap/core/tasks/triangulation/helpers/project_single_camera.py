@@ -11,7 +11,9 @@ path — it sees the same data shapes and doesn't care about the origin.
 import numpy as np
 from numpy.typing import NDArray
 
-from freemocap.core.tasks.triangulation.helpers.triangulation_result import TriangulationResult
+from freemocap.core.tasks.triangulation.helpers.triangulation_result import (
+    TriangulationResult,
+)
 
 
 def project_2d_observation_to_3d(
@@ -35,7 +37,7 @@ def project_2d_observation_to_3d(
         if np.isnan(u) or np.isnan(v):
             continue
         dot = name.find(".")
-        canonical = name[dot + 1:] if dot != -1 else name
+        canonical = name[dot + 1 :] if dot != -1 else name
         result[canonical] = np.array([u - w / 2, 0.0, h - v], dtype=np.float64)
     return result
 
@@ -60,9 +62,11 @@ def project_2d_batch_to_3d(
     points_3d = np.zeros((n_frames, n_points, 3), dtype=np.float64)
     u_mid = (np.nanmax(data2d[..., 0]) + np.nanmin(data2d[..., 0])) / 2
     points_3d[..., 0] = data2d[..., 0] - u_mid  # X = u - frame center
-    points_3d[..., 1] = 0.0                                           # Y = 0
+    points_3d[..., 1] = 0.0  # Y = 0
     v_max = np.nanmax(data2d[..., 1])  # bottom of detected region
-    points_3d[..., 2] = v_max - data2d[..., 1]  # Z = v_max - v (flip + shift → positive Z)
+    points_3d[..., 2] = (
+        v_max - data2d[..., 1]
+    )  # Z = v_max - v (flip + shift → positive Z)
 
     nan_mask = np.isnan(data2d).any(axis=2)
     points_3d[nan_mask] = np.nan

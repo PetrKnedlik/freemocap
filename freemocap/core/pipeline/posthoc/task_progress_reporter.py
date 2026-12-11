@@ -7,6 +7,7 @@ Call reporter.report(stage=SomeStage.FOO) at each meaningful step.
 Use TaskProgressReporter.noop() when no reporting is needed (e.g. in tests
 or when the aggregation node has no WebSocket queue available).
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable  # noqa: TC003

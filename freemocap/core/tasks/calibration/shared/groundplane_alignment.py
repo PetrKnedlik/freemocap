@@ -85,7 +85,5 @@ def apply_groundplane_to_cameras(
             )
         )
 
-    logger.info(
-        f"Ground plane alignment complete (method: {ground_plane.method})"
-    )
+    logger.info(f"Ground plane alignment complete (method: {ground_plane.method})")
     return result

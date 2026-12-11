@@ -29,6 +29,7 @@ A ``CoMConfidence`` enum and ``directly_observed_mass`` float are
 included in every result so consumers can make their own validity
 decisions. The CoM is always computed — never NaN-gated.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -133,7 +134,9 @@ class BodyBiomechanics(BaseModel):
     tracked_point_names: list[str]
     tracker_mapping: TrackerMapping
     segment_connections: dict[SegmentName, SegmentConnection] | None = None
-    center_of_mass_definitions: dict[SegmentName, SegmentCenterOfMassDefinition] | None = None
+    center_of_mass_definitions: (
+        dict[SegmentName, SegmentCenterOfMassDefinition] | None
+    ) = None
 
     # Pre-computed for the hot loop
     segment_chains: list[list[str]] = _SEGMENT_CHAINS
@@ -190,7 +193,9 @@ def load_body_biomechanics(
 
     return BodyBiomechanics(
         tracked_point_names=body_structure.tracked_point_names,
-        tracker_mapping=TrackerMapping.from_yaml(_BODY_MAPPING_YAML_BY_DETECTOR[detector_type]),
+        tracker_mapping=TrackerMapping.from_yaml(
+            _BODY_MAPPING_YAML_BY_DETECTOR[detector_type]
+        ),
         segment_connections=body_structure.segment_connections,
         center_of_mass_definitions=com_defs,
         mass_percentages=_build_mass_lookup(com_defs),
@@ -227,7 +232,10 @@ def _calculate_all_segments_com_per_frame(
         pos = segment_positions.get(seg_name)
         if pos is None:
             continue
-        result[seg_name] = pos["proximal"] + (pos["distal"] - pos["proximal"]) * seg_info["segment_com_length"]
+        result[seg_name] = (
+            pos["proximal"]
+            + (pos["distal"] - pos["proximal"]) * seg_info["segment_com_length"]
+        )
     return result
 
 
@@ -330,11 +338,13 @@ def calculate_xcom(
         raise ValueError(f"CoM height must be positive, got {l}")
     omega_0 = np.sqrt(_GRAVITY / l)
     v = (com - prev_com) / dt
-    return np.array([
-        com[0] + v[0] / omega_0,
-        com[1] + v[1] / omega_0,
-        0.0,
-    ])
+    return np.array(
+        [
+            com[0] + v[0] / omega_0,
+            com[1] + v[1] / omega_0,
+            0.0,
+        ]
+    )
 
 
 def calculate_center_of_mass_per_frame(
@@ -382,7 +392,8 @@ def calculate_center_of_mass_from_canonical(
 
     # 3. Weighted total body CoM with mass redistribution
     total_body_com, directly_observed = _calculate_total_body_com_with_redistribution(
-        segment_coms, biomechanics,
+        segment_coms,
+        biomechanics,
     )
 
     return CenterOfMassResult(

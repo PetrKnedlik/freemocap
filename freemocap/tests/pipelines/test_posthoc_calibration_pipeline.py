@@ -1,4 +1,5 @@
 """E2E: posthoc calibration pipeline on the 7x5 charuco test recording."""
+
 import logging
 
 import cv2
@@ -17,8 +18,12 @@ def test_calibration_writes_last_successful_toml(calibration_toml_path):
 
 
 @pytest.mark.e2e
-def test_calibration_writes_recording_local_toml(test_recording_path, calibration_toml_path):
-    expected = test_recording_path / f"{test_recording_path.stem}_camera_calibration.toml"
+def test_calibration_writes_recording_local_toml(
+    test_recording_path, calibration_toml_path
+):
+    expected = (
+        test_recording_path / f"{test_recording_path.stem}_camera_calibration.toml"
+    )
     logger.info(f"Checking recording-local TOML: {expected}")
     assert expected.exists(), f"Expected recording-local calibration TOML at {expected}"
     size_kb = expected.stat().st_size / 1024
@@ -27,10 +32,14 @@ def test_calibration_writes_recording_local_toml(test_recording_path, calibratio
 
 
 @pytest.mark.e2e
-def test_calibration_annotated_videos_match_source(test_recording_path, calibration_toml_path):
+def test_calibration_annotated_videos_match_source(
+    test_recording_path, calibration_toml_path
+):
     annotated_dir = test_recording_path / "annotated_videos"
     logger.info(f"Checking annotated videos in: {annotated_dir}")
-    assert annotated_dir.exists(), f"annotated_videos/ not found in {test_recording_path}"
+    assert annotated_dir.exists(), (
+        f"annotated_videos/ not found in {test_recording_path}"
+    )
 
     source = sorted((test_recording_path / "synchronized_videos").glob("*.mp4"))
     annotated = sorted(annotated_dir.glob("*.mp4"))

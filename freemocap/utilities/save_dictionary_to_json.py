@@ -6,7 +6,9 @@ from typing import Union
 logger = logging.getLogger(__name__)
 
 
-def save_dictionary_to_json(save_path: Union[Path, str], dictionary: dict, file_name: str):
+def save_dictionary_to_json(
+    save_path: Union[Path, str], dictionary: dict, file_name: str
+):
     if file_name.split(".")[-1] != "json":
         file_name = f"{file_name}.json"
 

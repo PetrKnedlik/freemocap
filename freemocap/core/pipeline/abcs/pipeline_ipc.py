@@ -10,6 +10,7 @@ Contains only the cross-process primitives that children need:
 PubSub is NOT on this object. Pipelines own pubsub separately and pass
 bare queue handles to children as explicit kwargs.
 """
+
 import multiprocessing
 import multiprocessing.queues
 import uuid
@@ -19,7 +20,9 @@ from multiprocessing.sharedctypes import Synchronized
 from skellylogs import get_websocket_log_queue
 
 from freemocap.core.types.type_overloads import PipelineIdString
-from freemocap.utilities.check_main_processs_heartbeat import check_main_process_heartbeat
+from freemocap.utilities.check_main_processs_heartbeat import (
+    check_main_process_heartbeat,
+)
 
 
 @dataclass
@@ -29,7 +32,7 @@ class PipelineIPC:
     global_kill_flag: Synchronized
     heartbeat_timestamp: Synchronized
     pipeline_shutdown_flag: Synchronized = field(
-        default_factory=lambda: multiprocessing.Value('b', False),
+        default_factory=lambda: multiprocessing.Value("b", False),
     )
 
     @classmethod

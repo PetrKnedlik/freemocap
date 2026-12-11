@@ -1,6 +1,7 @@
 """
 WebSocket server with settings sync integration.
 """
+
 import asyncio
 import dataclasses
 import json
@@ -18,13 +19,19 @@ from freemocap.system.logging.log_queue_consumer import FRONTEND_LOG_QUEUE
 from skellylogs.handlers.websocket_log_queue_handler import MIN_LOG_LEVEL_FOR_WEBSOCKET
 from starlette.websockets import WebSocket, WebSocketState, WebSocketDisconnect
 
-from freemocap.api.websocket.tracker_schema_message import TrackerSchemasMessage, collect_active_tracker_schemas
+from freemocap.api.websocket.tracker_schema_message import (
+    TrackerSchemasMessage,
+    collect_active_tracker_schemas,
+)
 from freemocap.api.websocket.websocket_message_types import WebsocketMessageType
 from freemocap.app.freemocap_application import FreemocapApplication, get_freemocap_app
 
 from freemocap.utilities.wait_functions import await_10ms
 from skellycam.core.types.type_overloads import CameraGroupIdString, FrameNumberInt
-from skellycam.core.recorders.framerate_tracker import FramerateTracker, CurrentFramerate
+from skellycam.core.recorders.framerate_tracker import (
+    FramerateTracker,
+    CurrentFramerate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +58,8 @@ def _msgspec_enc_hook(obj: object) -> object:
     if isinstance(obj, np.ndarray):
         return obj.tolist()
     raise TypeError(f"Cannot encode object of type {type(obj).__name__}")
+
+
 # Reusable msgspec JSON encoder for all websocket JSON messages
 _ws_json_encoder = msgspec.json.Encoder(enc_hook=_msgspec_enc_hook)
 
@@ -65,7 +74,9 @@ class FramerateMessage(msgspec.Struct):
 class WebsocketServer:
     def __init__(self, fastapi_app: FastAPI, websocket: WebSocket):
         self.websocket = websocket
-        if not hasattr(fastapi_app, "state") or not hasattr(fastapi_app.state, "global_kill_flag"):
+        if not hasattr(fastapi_app, "state") or not hasattr(
+            fastapi_app.state, "global_kill_flag"
+        ):
             raise RuntimeError(
                 "FastAPI app does not have a global_kill_flag in its state"
             )
@@ -76,11 +87,19 @@ class WebsocketServer:
         self.ws_tasks: list[asyncio.Task] = []
         self.last_received_frontend_confirmation: FrameNumberInt = -1
         self.last_sent_frame_number: FrameNumberInt = -1
-        self._display_image_sizes: dict[CameraGroupIdString, dict[str, float]] | None = None
-        self._frontend_framerate_trackers: dict[CameraGroupIdString, FramerateTracker] = {}
+        self._display_image_sizes: (
+            dict[CameraGroupIdString, dict[str, float]] | None
+        ) = None
+        self._frontend_framerate_trackers: dict[
+            CameraGroupIdString, FramerateTracker
+        ] = {}
 
-        self._server_framerate_calculators: dict[CameraGroupIdString, ServerFramerateCalculator] = {}
-        self._display_framerate_trackers: dict[CameraGroupIdString, FramerateTracker] = {}
+        self._server_framerate_calculators: dict[
+            CameraGroupIdString, ServerFramerateCalculator
+        ] = {}
+        self._display_framerate_trackers: dict[
+            CameraGroupIdString, FramerateTracker
+        ] = {}
         self._last_framerate_send_time: float = 0.0
 
         # Serialize all websocket sends — the `websockets` library does not
@@ -94,7 +113,9 @@ class WebsocketServer:
         """Encode any msgspec-compatible object to JSON and send as text."""
         async with self._send_lock:
             if self.websocket.client_state == WebSocketState.CONNECTED:
-                await self.websocket.send_text(_ws_json_encoder.encode(data).decode("utf-8"))
+                await self.websocket.send_text(
+                    _ws_json_encoder.encode(data).decode("utf-8")
+                )
 
     async def __aenter__(self):
         logger.debug("Entering WebsocketRunner context manager...")
@@ -118,9 +139,9 @@ class WebsocketServer:
     @property
     def should_continue(self):
         return (
-                not self._global_kill_flag.value
-                and self._websocket_should_continue
-                and self.websocket.client_state == WebSocketState.CONNECTED
+            not self._global_kill_flag.value
+            and self._websocket_should_continue
+            and self.websocket.client_state == WebSocketState.CONNECTED
         )
 
     async def _send_tracker_schemas(self) -> None:
@@ -134,7 +155,9 @@ class WebsocketServer:
         try:
             message = TrackerSchemasMessage(schemas=collect_active_tracker_schemas())
             await self._send_msgspec_json(message)
-            logger.debug(f"Sent tracker_schemas message ({list(message.schemas.keys())})")
+            logger.debug(
+                f"Sent tracker_schemas message ({list(message.schemas.keys())})"
+            )
         except Exception:
             logger.exception("Failed to send tracker_schemas handshake message")
 
@@ -182,11 +205,13 @@ class WebsocketServer:
             while self.should_continue:
                 state_dict = self._app.to_state_dict()
                 if previous_state is None or state_dict != previous_state:
-                    await self._send_msgspec_json({
-                        "message_type": WebsocketMessageType.APP_STATE,
-                        "server_pid": os.getpid(),
-                        "state": state_dict,
-                    })
+                    await self._send_msgspec_json(
+                        {
+                            "message_type": WebsocketMessageType.APP_STATE,
+                            "server_pid": os.getpid(),
+                            "state": state_dict,
+                        }
+                    )
                 await asyncio.sleep(1.0)
                 previous_state = state_dict
         except asyncio.CancelledError:
@@ -212,13 +237,22 @@ class WebsocketServer:
                 # behind backpressure. Progress messages are small JSON
                 # payloads that don't cause the queue-growth problem that
                 # backpressure is designed to prevent.
-                posthoc_progress = self._app.posthoc_pipeline_manager.get_progress_updates()
-                posthoc_progress.extend(self._app.posthoc_pipeline_manager.evict_completed())
+                posthoc_progress = (
+                    self._app.posthoc_pipeline_manager.get_progress_updates()
+                )
+                posthoc_progress.extend(
+                    self._app.posthoc_pipeline_manager.evict_completed()
+                )
                 for update_message in posthoc_progress:
                     await self._send_msgspec_json(update_message)
 
-                if not self.last_frame_acknowledged():# or True: #JSM - bypassing frame ack check for now
-                    backpressure = self.last_sent_frame_number - self.last_received_frontend_confirmation
+                if (
+                    not self.last_frame_acknowledged()
+                ):  # or True: #JSM - bypassing frame ack check for now
+                    backpressure = (
+                        self.last_sent_frame_number
+                        - self.last_received_frontend_confirmation
+                    )
                     if backpressure >= BACKPRESSURE_RESET_THRESHOLD:
                         # Frontend is too far behind. Reset rather than stalling the aggregator
                         # indefinitely — a stalled aggregator causes camera-node queues to grow
@@ -227,13 +261,20 @@ class WebsocketServer:
                             f"Frontend ack lag reached {backpressure} frames "
                             f"(threshold={BACKPRESSURE_RESET_THRESHOLD}) — resetting ack counter"
                         )
-                        self.last_received_frontend_confirmation = self.last_sent_frame_number
+                        self.last_received_frontend_confirmation = (
+                            self.last_sent_frame_number
+                        )
                         # Fall through to send the next frame.
                     else:
                         # Still within tolerable lag — yield and wait for the ack.
                         await await_10ms()
-                        if backpressure > BACKPRESSURE_WARNING_THRESHOLD and backpressure % BACKPRESSURE_WARNING_THRESHOLD == 0:
-                            logger.trace(f"Backpressure: {backpressure} frames unacknowledged")
+                        if (
+                            backpressure > BACKPRESSURE_WARNING_THRESHOLD
+                            and backpressure % BACKPRESSURE_WARNING_THRESHOLD == 0
+                        ):
+                            logger.trace(
+                                f"Backpressure: {backpressure} frames unacknowledged"
+                            )
                         continue
 
                 # Ack received — block (off the event loop) until the
@@ -257,7 +298,9 @@ class WebsocketServer:
 
                     if packet.keypoints_binary_payload is not None:
                         async with self._send_lock:
-                            await self.websocket.send_bytes(packet.keypoints_binary_payload)
+                            await self.websocket.send_bytes(
+                                packet.keypoints_binary_payload
+                            )
 
                     if packet.images_bytearray is not None:
                         async with self._send_lock:
@@ -271,8 +314,9 @@ class WebsocketServer:
                     # This gives the true capture rate even when frames are
                     # skipped in the websocket relay due to backpressure.
                     if packet.camera_group_id not in self._server_framerate_calculators:
-                        self._server_framerate_calculators[packet.camera_group_id] = ServerFramerateCalculator(
-                            source_name="Server")
+                        self._server_framerate_calculators[packet.camera_group_id] = (
+                            ServerFramerateCalculator(source_name="Server")
+                        )
                     self._server_framerate_calculators[packet.camera_group_id].update(
                         frame_number=packet.frame_number,
                         capture_timestamp_ns=float(packet.multiframe_timestamp),
@@ -280,9 +324,12 @@ class WebsocketServer:
 
                     # Display framerate: websocket send rate (what the UI actually receives)
                     if packet.camera_group_id not in self._display_framerate_trackers:
-                        self._display_framerate_trackers[packet.camera_group_id] = FramerateTracker.create(
-                            framerate_source="Display")
-                    self._display_framerate_trackers[packet.camera_group_id].update(time.perf_counter_ns())
+                        self._display_framerate_trackers[packet.camera_group_id] = (
+                            FramerateTracker.create(framerate_source="Display")
+                        )
+                    self._display_framerate_trackers[packet.camera_group_id].update(
+                        time.perf_counter_ns()
+                    )
 
                 for update_message in progress_updates:
                     await self._send_msgspec_json(update_message)
@@ -290,16 +337,21 @@ class WebsocketServer:
                 # Send framerate updates from our local trackers (throttled to ~4Hz)
                 now = time.perf_counter()
                 if now - self._last_framerate_send_time >= 0.25:
-                    for camera_group_id, server_calc in self._server_framerate_calculators.items():
+                    for (
+                        camera_group_id,
+                        server_calc,
+                    ) in self._server_framerate_calculators.items():
                         if camera_group_id not in self._display_framerate_trackers:
                             continue
                         server_framerate = server_calc.current_framerate
-                        display_tracker = self._display_framerate_trackers[camera_group_id]
+                        display_tracker = self._display_framerate_trackers[
+                            camera_group_id
+                        ]
                         if server_framerate and display_tracker.has_data:
                             framerate_message = FramerateMessage(
-                                camera_group_id= camera_group_id,
-                                backend_framerate= server_framerate,
-                                frontend_framerate= display_tracker.current_framerate
+                                camera_group_id=camera_group_id,
+                                backend_framerate=server_framerate,
+                                frontend_framerate=display_tracker.current_framerate,
                             )
                             await self._send_msgspec_json(framerate_message)
                             # Reset both trackers so the next report reflects only
@@ -337,7 +389,9 @@ class WebsocketServer:
                     if log_entry.get("levelno", 0) < ws_log_level:
                         continue
                     async with self._send_lock:
-                        await self.websocket.send_text(_ws_json_encoder.encode(log_entry).decode("utf-8"))
+                        await self.websocket.send_text(
+                            _ws_json_encoder.encode(log_entry).decode("utf-8")
+                        )
                 else:
                     await await_10ms()
         except asyncio.CancelledError:
@@ -364,18 +418,24 @@ class WebsocketServer:
                     msg_type = message.get("type", "")
 
                     if msg_type == "websocket.disconnect":
-                        logger.info(f"Received websocket disconnect (code={message.get('code', 'unknown')})")
+                        logger.info(
+                            f"Received websocket disconnect (code={message.get('code', 'unknown')})"
+                        )
                         self._websocket_should_continue = False
                         break
 
                     if "text" in message:
                         text_content = message.get("text", "")
-                        if text_content.strip().startswith("{") or text_content.strip().startswith("["):
+                        if text_content.strip().startswith(
+                            "{"
+                        ) or text_content.strip().startswith("["):
                             try:
                                 data = json.loads(text_content)
 
                                 if not isinstance(data, dict):
-                                    logger.warning(f"Ignoring malformed client message: expected object, got {type(data).__name__}")
+                                    logger.warning(
+                                        f"Ignoring malformed client message: expected object, got {type(data).__name__}"
+                                    )
                                     continue
 
                                 # Route settings messages to the settings protocol
@@ -388,7 +448,9 @@ class WebsocketServer:
                                     display_sizes = None
                                     if raw_sizes is not None:
                                         parsed = {
-                                            cam_id: {k: float(v) for k, v in dims.items()}
+                                            cam_id: {
+                                                k: float(v) for k, v in dims.items()
+                                            }
                                             for cam_id, dims in raw_sizes.items()
                                         }
                                         # Drop any entries where the display container hasn't
@@ -397,15 +459,27 @@ class WebsocketServer:
                                         display_sizes = {
                                             cam_id: dims
                                             for cam_id, dims in parsed.items()
-                                            if dims.get("width", 0) > 0 and dims.get("height", 0) > 0
+                                            if dims.get("width", 0) > 0
+                                            and dims.get("height", 0) > 0
                                         } or None
-                                    self.last_received_frontend_confirmation = frame_number
+                                    self.last_received_frontend_confirmation = (
+                                        frame_number
+                                    )
                                     self._display_image_sizes = display_sizes
                                 else:
-                                    logger.debug(f"Received unhandled JSON message: {list(data.keys())}")
+                                    logger.debug(
+                                        f"Received unhandled JSON message: {list(data.keys())}"
+                                    )
 
-                            except (ValueError, TypeError, AttributeError, KeyError) as e:
-                                logger.warning(f"Ignoring malformed client message: {e.__class__.__name__}: {e}")
+                            except (
+                                ValueError,
+                                TypeError,
+                                AttributeError,
+                                KeyError,
+                            ) as e:
+                                logger.warning(
+                                    f"Ignoring malformed client message: {e.__class__.__name__}: {e}"
+                                )
                                 continue
                         else:
                             if text_content.startswith("ping"):
@@ -414,11 +488,17 @@ class WebsocketServer:
                             elif text_content.startswith("pong"):
                                 pass
                             else:
-                                logger.info(f"Websocket received message: `{text_content}`")
+                                logger.info(
+                                    f"Websocket received message: `{text_content}`"
+                                )
                     elif "bytes" in message:
-                        logger.trace(f"Received binary websocket message ({len(message['bytes'])} bytes)")
+                        logger.trace(
+                            f"Received binary websocket message ({len(message['bytes'])} bytes)"
+                        )
                     else:
-                        raise RuntimeError(f"Received unexpected message format: {message}")
+                        raise RuntimeError(
+                            f"Received unexpected message format: {message}"
+                        )
 
         except asyncio.CancelledError:
             logger.debug("Client message handler task cancelled")

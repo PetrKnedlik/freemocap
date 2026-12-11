@@ -7,13 +7,17 @@ Lifecycle:
   - create() instantiates all topics and starts the relay thread
   - close() drains remaining messages, stops the relay, and closes all queues
 """
+
 import logging
 import multiprocessing
 from dataclasses import dataclass, field
 from multiprocessing import parent_process
 from multiprocessing.sharedctypes import Synchronized
 
-from freemocap.core.types.type_overloads import TopicPublicationQueue, TopicSubscriptionQueue
+from freemocap.core.types.type_overloads import (
+    TopicPublicationQueue,
+    TopicSubscriptionQueue,
+)
 from freemocap.pubsub.pubsub_abcs import PubSubTopicABC, MessageType
 from freemocap.pubsub.pubsub_relay import PubSubRelay
 
@@ -61,7 +65,9 @@ class PubSubTopicManager:
         )
         return manager
 
-    def get_subscription(self, topic_type: type[PubSubTopicABC]) -> TopicSubscriptionQueue:
+    def get_subscription(
+        self, topic_type: type[PubSubTopicABC]
+    ) -> TopicSubscriptionQueue:
         """Get a subscription queue for a topic. Thread-safe."""
         if parent_process() is not None:
             raise RuntimeError(
@@ -69,27 +75,31 @@ class PubSubTopicManager:
                 "and passed to children"
             )
         if self._relay is None:
-            raise RuntimeError("PubSubTopicManager has no relay — was it created via create()?")
+            raise RuntimeError(
+                "PubSubTopicManager has no relay — was it created via create()?"
+            )
 
         self._relay.check_alive()
         return self._relay.create_subscription(topic_type=topic_type)
 
-    def get_publication_queue(self, topic_type: type[PubSubTopicABC]) -> TopicPublicationQueue:
+    def get_publication_queue(
+        self, topic_type: type[PubSubTopicABC]
+    ) -> TopicPublicationQueue:
         """
         Get the publication queue for a topic.
         Returns a bare multiprocessing.Queue — pickle-safe, pass directly
         to child processes as a kwarg.
         """
         if self._relay is None:
-            raise RuntimeError("PubSubTopicManager has no relay — was it created via create()?")
+            raise RuntimeError(
+                "PubSubTopicManager has no relay — was it created via create()?"
+            )
 
         self._relay.check_alive()
         return self._relay.get_publication_queue(topic_type=topic_type)
 
     def publish(
-            self,
-            topic_type: type[PubSubTopicABC[MessageType]],
-            message: MessageType
+        self, topic_type: type[PubSubTopicABC[MessageType]], message: MessageType
     ) -> None:
         """
         Publish a message from the main process.

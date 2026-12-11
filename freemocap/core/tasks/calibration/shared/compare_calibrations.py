@@ -13,8 +13,12 @@ from pydantic import BaseModel, ConfigDict
 
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
 from freemocap.core.tasks.calibration.shared.calibration_result import CalibrationResult
-from freemocap.core.tasks.calibration.charuco_board.charuco_corners import CharucoCornersObservation
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from freemocap.core.tasks.calibration.charuco_board.charuco_corners import (
+    CharucoCornersObservation,
+)
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 from skellycam.core.types.type_overloads import CameraIdString, CameraIndexInt
 
 logger = logging.getLogger(__name__)
@@ -295,16 +299,23 @@ def compute_calibration_health(
 
         fx_fy_ratio = i.fx / i.fy if i.fy != 0 else float("inf")
 
-        per_camera.append(PerCameraHealth(
-            camera_id=cam.id,
-            camera_index = cam.index,
-            fx=i.fx, fy=i.fy, cx=i.cx, cy=i.cy,
-            k1=i.k1, k2=i.k2,
-            image_width=w, image_height=h,
-            focal_length_reasonable=focal_reasonable,
-            principal_point_reasonable=pp_reasonable,
-            fx_fy_ratio=fx_fy_ratio,
-        ))
+        per_camera.append(
+            PerCameraHealth(
+                camera_id=cam.id,
+                camera_index=cam.index,
+                fx=i.fx,
+                fy=i.fy,
+                cx=i.cx,
+                cy=i.cy,
+                k1=i.k1,
+                k2=i.k2,
+                image_width=w,
+                image_height=h,
+                focal_length_reasonable=focal_reasonable,
+                principal_point_reasonable=pp_reasonable,
+                fx_fy_ratio=fx_fy_ratio,
+            )
+        )
 
     # Board reconstruction test
     board_health: BoardReconstructionHealth | None = None
@@ -481,12 +492,18 @@ def _compare_single_camera(
     return CameraComparisonResult(
         camera_id=cam_a.id,
         camera_index=cam_a.index,
-        fx_a=ia.fx, fx_b=ib.fx,
-        fy_a=ia.fy, fy_b=ib.fy,
-        cx_a=ia.cx, cx_b=ib.cx,
-        cy_a=ia.cy, cy_b=ib.cy,
-        k1_a=ia.k1, k1_b=ib.k1,
-        k2_a=ia.k2, k2_b=ib.k2,
+        fx_a=ia.fx,
+        fx_b=ib.fx,
+        fy_a=ia.fy,
+        fy_b=ib.fy,
+        cx_a=ia.cx,
+        cx_b=ib.cx,
+        cy_a=ia.cy,
+        cy_b=ib.cy,
+        k1_a=ia.k1,
+        k1_b=ib.k1,
+        k2_a=ia.k2,
+        k2_b=ib.k2,
         world_position_a=pos_a.tolist(),
         world_position_b=pos_b.tolist(),
         focal_length_delta_px=float(focal_delta),

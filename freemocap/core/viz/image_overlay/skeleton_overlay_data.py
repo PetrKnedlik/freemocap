@@ -10,17 +10,22 @@ WebSocket message) to draw connections.
 This decoupling means adding a new tracker requires authoring a YAML definition,
 not editing renderer code on either side.
 """
+
 import msgspec
 import numpy as np
 from skellycam.core.types.type_overloads import CameraIdString
 from skellytracker.core.data_primitives.observation import Observation
 
-from freemocap.core.tracking.tracker_definitions import RTMPOSE_WHOLEBODY_DEFINITION, MEDIAPIPE_WHOLEBODY_DEFINITION
+from freemocap.core.tracking.tracker_definitions import (
+    RTMPOSE_WHOLEBODY_DEFINITION,
+    MEDIAPIPE_WHOLEBODY_DEFINITION,
+)
 
 
 class SkeletonPointModel(msgspec.Struct):
     """A single detected landmark point. `name` is the fully-prefixed id that
     matches an entry in the active tracker's `TrackedObjectDefinition.tracked_points`."""
+
     name: str
     x: float
     y: float
@@ -35,6 +40,7 @@ class SkeletonOverlayData(msgspec.Struct):
     frontend via the `tracker_schemas` handshake message. The frontend resolves
     connections by name against that schema.
     """
+
     camera_id: str
     frame_number: int
     tracker_id: str
@@ -53,12 +59,12 @@ class SkeletonOverlayData(msgspec.Struct):
 
     @classmethod
     def from_observation(
-            cls,
-            *,
-            camera_id: CameraIdString,
-            observation: Observation,
-            scale: float = 1.0,
-            tracker_definition_name: str = RTMPOSE_WHOLEBODY_DEFINITION.name,
+        cls,
+        *,
+        camera_id: CameraIdString,
+        observation: Observation,
+        scale: float = 1.0,
+        tracker_definition_name: str = RTMPOSE_WHOLEBODY_DEFINITION.name,
     ) -> "SkeletonOverlayData":
         """Flatten a skeleton Observation into the schema-driven payload.
 

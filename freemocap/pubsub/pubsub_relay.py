@@ -13,6 +13,7 @@ The relay owns the subscriptions lock, coordinating between the main thread
 If the relay thread dies from an unhandled exception, it sets the global_kill_flag
 to bring down all processes.
 """
+
 import _thread
 import logging
 import multiprocessing
@@ -21,7 +22,10 @@ import time
 from dataclasses import dataclass, field
 from multiprocessing.sharedctypes import Synchronized
 
-from freemocap.core.types.type_overloads import TopicPublicationQueue, TopicSubscriptionQueue
+from freemocap.core.types.type_overloads import (
+    TopicPublicationQueue,
+    TopicSubscriptionQueue,
+)
 from freemocap.pubsub.pubsub_abcs import PubSubTopicABC
 
 logger = logging.getLogger(__name__)
@@ -47,6 +51,7 @@ class PubSubRelay:
     If the relay thread crashes, global_kill_flag is set immediately to
     bring down all processes.
     """
+
     topics: dict[type[PubSubTopicABC], PubSubTopicABC]
     global_kill_flag: Synchronized
     _subscriptions_lock: _thread.LockType = field(default_factory=threading.Lock)
@@ -54,7 +59,9 @@ class PubSubRelay:
     _thread: threading.Thread | None = field(default=None, init=False)
     _fatal_error: BaseException | None = field(default=None, init=False)
 
-    def create_subscription(self, topic_type: type[PubSubTopicABC]) -> TopicSubscriptionQueue:
+    def create_subscription(
+        self, topic_type: type[PubSubTopicABC]
+    ) -> TopicSubscriptionQueue:
         """
         Create a new subscription queue for a topic. Thread-safe.
         Called from the main thread; coordinates with the relay thread
@@ -68,7 +75,9 @@ class PubSubRelay:
         with self._subscriptions_lock:
             return self.topics[topic_type].get_subscription()
 
-    def get_publication_queue(self, topic_type: type[PubSubTopicABC]) -> TopicPublicationQueue:
+    def get_publication_queue(
+        self, topic_type: type[PubSubTopicABC]
+    ) -> TopicPublicationQueue:
         """
         Get the publication queue for a topic.
         Returns a bare multiprocessing.Queue — pickle-safe, pass directly
@@ -105,7 +114,9 @@ class PubSubRelay:
                     time.sleep(RELAY_POLL_INTERVAL_SECONDS)
         except Exception as e:
             self._fatal_error = e
-            logger.exception("Fatal error in PubSubRelay thread — setting global kill flag")
+            logger.exception(
+                "Fatal error in PubSubRelay thread — setting global kill flag"
+            )
             self.global_kill_flag.value = True
             raise
         finally:
@@ -145,7 +156,9 @@ class PubSubRelay:
             time.sleep(RELAY_POLL_INTERVAL_SECONDS)
 
         if total_drained > 0:
-            logger.debug(f"PubSubRelay drained {total_drained} messages during shutdown")
+            logger.debug(
+                f"PubSubRelay drained {total_drained} messages during shutdown"
+            )
 
     def check_alive(self) -> None:
         """
@@ -156,7 +169,11 @@ class PubSubRelay:
             raise RuntimeError(
                 "PubSubRelay thread died with a fatal error"
             ) from self._fatal_error
-        if self._thread is not None and not self._thread.is_alive() and not self._stop_event.is_set():
+        if (
+            self._thread is not None
+            and not self._thread.is_alive()
+            and not self._stop_event.is_set()
+        ):
             raise RuntimeError(
                 "PubSubRelay thread died unexpectedly without a captured error"
             )

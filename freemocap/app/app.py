@@ -1,6 +1,7 @@
 """
 Consolidated FastAPI app factory with proper lifecycle management.
 """
+
 import logging
 import multiprocessing
 import platform
@@ -27,9 +28,13 @@ from freemocap.api.server_constants import PROTOCOL, HOSTNAME
 from freemocap.api.websocket.websocket_connect import websocket_router
 from freemocap.app.freemocap_application import create_freemocap_app
 from freemocap.system.default_paths import (
-    get_default_freemocap_base_folder_path, FREEMOCAP_FAVICON_ICO_PATH
+    get_default_freemocap_base_folder_path,
+    FREEMOCAP_FAVICON_ICO_PATH,
 )
-from freemocap.system.telemetry.telemetry import initialize_telemetry, shutdown_telemetry
+from freemocap.system.telemetry.telemetry import (
+    initialize_telemetry,
+    shutdown_telemetry,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,10 +50,14 @@ def _query_nvidia_smi() -> list[dict]:
     """
     try:
         result = subprocess.run(
-            ["nvidia-smi",
-             "--query-gpu=name,memory.total,driver_version,compute_cap",
-             "--format=csv,noheader"],
-            capture_output=True, text=True, timeout=10,
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.total,driver_version,compute_cap",
+                "--format=csv,noheader",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return []
@@ -57,10 +66,14 @@ def _query_nvidia_smi() -> list[dict]:
         # Retry without compute_cap for older nvidia-smi versions
         try:
             result = subprocess.run(
-                ["nvidia-smi",
-                 "--query-gpu=name,memory.total,driver_version",
-                 "--format=csv,noheader"],
-                capture_output=True, text=True, timeout=10,
+                [
+                    "nvidia-smi",
+                    "--query-gpu=name,memory.total,driver_version",
+                    "--format=csv,noheader",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return []
@@ -95,10 +108,16 @@ def _query_wmic_gpus() -> list[dict]:
     """Fallback GPU detection on Windows via WMIC."""
     try:
         result = subprocess.run(
-            ["wmic", "path", "win32_videocontroller",
-             "get", "name,adapterram",
-             "/format:csv"],
-            capture_output=True, timeout=10,
+            [
+                "wmic",
+                "path",
+                "win32_videocontroller",
+                "get",
+                "name,adapterram",
+                "/format:csv",
+            ],
+            capture_output=True,
+            timeout=10,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return []
@@ -133,7 +152,10 @@ def _query_lspci_gpus() -> list[dict]:
     """Fallback GPU detection on Linux via lspci."""
     try:
         result = subprocess.run(
-            ["lspci"], capture_output=True, text=True, timeout=10,
+            ["lspci"],
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return []
@@ -162,7 +184,9 @@ def _query_macos_gpus() -> list[dict]:
     try:
         result = subprocess.run(
             ["system_profiler", "SPDisplaysDataType"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return []
@@ -177,8 +201,12 @@ def _query_macos_gpus() -> list[dict]:
         if stripped.startswith("Chipset Model:"):
             if current is not None:
                 gpus.append(current)
-            current = {"name": stripped.split(":", 1)[1].strip(),
-                        "vram_gb": None, "driver_version": None, "compute_capability": None}
+            current = {
+                "name": stripped.split(":", 1)[1].strip(),
+                "vram_gb": None,
+                "driver_version": None,
+                "compute_capability": None,
+            }
         elif current is not None and stripped.startswith("VRAM"):
             vram_str = stripped.split(":", 1)[1].strip()
             # Normalize: "8 GB" or "8192 MB" → "8.0 GB"
@@ -239,7 +267,9 @@ def _get_onnx_info() -> tuple[str | None, list[str]]:
         return None, []
 
 
-def _format_onnx_section(version: str | None, providers: list[str], gpus: list[dict]) -> str:
+def _format_onnx_section(
+    version: str | None, providers: list[str], gpus: list[dict]
+) -> str:
     """Format the ONNX Runtime section for log output."""
     lines: list[str] = ["    ONNX Runtime:"]
 
@@ -259,12 +289,18 @@ def _format_onnx_section(version: str | None, providers: list[str], gpus: list[d
     if has_cuda:
         lines.append(f"      GPU acceleration:       Available (CUDAExecutionProvider)")
     elif has_trt:
-        lines.append(f"      GPU acceleration:       Available (TensorrtExecutionProvider)")
+        lines.append(
+            f"      GPU acceleration:       Available (TensorrtExecutionProvider)"
+        )
     elif has_gpu_hw:
         if not version:
-            lines.append("      GPU acceleration:       Not available — ONNX Runtime not installed")
+            lines.append(
+                "      GPU acceleration:       Not available — ONNX Runtime not installed"
+            )
         else:
-            lines.append("      GPU acceleration:       Not available — onnxruntime-gpu may not be installed")
+            lines.append(
+                "      GPU acceleration:       Not available — onnxruntime-gpu may not be installed"
+            )
     else:
         lines.append("      GPU acceleration:       Not available — no GPU detected")
 
@@ -326,9 +362,7 @@ def _log_system_info() -> None:
 
 
 @asynccontextmanager
-async def app_lifespan(
-        app: FastAPI
-) -> AsyncGenerator[None, None]:
+async def app_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """
     Manage the application lifecycle.
     All startup and shutdown logic goes here.
@@ -366,10 +400,10 @@ async def app_lifespan(
 
 
 def create_fastapi_app(
-        *,
-        global_kill_flag: Synchronized,
-        worker_registry: WorkerRegistry,
-        port: int,
+    *,
+    global_kill_flag: Synchronized,
+    worker_registry: WorkerRegistry,
+    port: int,
 ) -> FastAPI:
     """
     Create and configure the FastAPI application.
@@ -411,20 +445,24 @@ def _register_routes(app: FastAPI) -> None:
     for router in APP_ROUTERS:
         app.include_router(router)
         for route in router.routes:
-            logger.api(f"\tRegistered: {route.path} with methods: [{', '.join(route.methods)}]")
+            logger.api(
+                f"\tRegistered: {route.path} with methods: [{', '.join(route.methods)}]"
+            )
 
     logger.api("\nRegistering FreeMoCap endpoints:")
     for router in FREEMOCAP_ROUTERS:
         app.include_router(router, prefix=f"/{freemocap.__package_name__}")
         for route in router.routes:
             logger.api(
-                f"\tRegistering route: `/{freemocap.__package_name__}{route.path}` with methods: [{', '.join(route.methods)}]")
+                f"\tRegistering route: `/{freemocap.__package_name__}{route.path}` with methods: [{', '.join(route.methods)}]"
+            )
 
     logger.api("\nRegistering SkellyCam endpoints:")
     for router in SKELLYCAM_ROUTERS:
         for route in router.routes:
             logger.api(
-                f"\tRegistering route: `/{skellycam.__package_name__}{route.path}` with methods: [{', '.join(route.methods)}]")
+                f"\tRegistering route: `/{skellycam.__package_name__}{route.path}` with methods: [{', '.join(route.methods)}]"
+            )
         app.include_router(router, prefix=f"/{skellycam.__package_name__}")
 
 
@@ -438,9 +476,7 @@ def _customize_openapi(app: FastAPI) -> None:
         schema = get_openapi(
             title="FreeMoCap API 💀✨",
             version=freemocap.__version__,
-            description=(
-                f"FastAPI Backend for FreeMoCap: {freemocap.__description__}"
-            ),
+            description=(f"FastAPI Backend for FreeMoCap: {freemocap.__description__}"),
             routes=app.routes,
         )
 

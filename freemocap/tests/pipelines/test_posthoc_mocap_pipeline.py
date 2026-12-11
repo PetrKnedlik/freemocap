@@ -1,4 +1,5 @@
 """E2E: posthoc mocap pipeline produces 3D output using the session calibration."""
+
 import logging
 
 import numpy as np
@@ -71,6 +72,8 @@ def test_posthoc_mocap_specified_calibration_path(
     )
     output_dir = test_recording_path / "output_data"
     npy_files = list(output_dir.glob("*.npy"))
-    logger.info(f"output_data has {len(npy_files)} .npy files after specified-calibration run")
+    logger.info(
+        f"output_data has {len(npy_files)} .npy files after specified-calibration run"
+    )
     assert npy_files, "No .npy output for specified-calibration run"
     logger.info("Specified-calibration mocap produced .npy output — PASS")

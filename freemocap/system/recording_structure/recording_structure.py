@@ -24,6 +24,7 @@ Layout (target):
 Calibration and mocap are recording-type tags (captured in
 `recording_info.json`), not separate sibling folders.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -121,7 +122,12 @@ class RecordingStructure(BaseModel):
 
     def create_on_disk(self) -> None:
         """Create the expected subdirectory skeleton. Idempotent."""
-        for d in (self.videos_synchronized_dir, self.videos_annotated_dir, self.output_dir, self.logs_dir):
+        for d in (
+            self.videos_synchronized_dir,
+            self.videos_annotated_dir,
+            self.output_dir,
+            self.logs_dir,
+        ):
             d.mkdir(parents=True, exist_ok=True)
 
     def validate_layout(self) -> RecordingLayoutValidation:
@@ -138,13 +144,15 @@ class RecordingStructure(BaseModel):
         camera_calibration_toml = _presence(legacy_calib)
         legacy_parquet_in_output_data = _presence(legacy_parquet)
 
-        is_legacy = any((
-            synchronized_videos_dir.exists,
-            annotated_videos_dir.exists,
-            output_data_dir.exists,
-            camera_calibration_toml.exists,
-            legacy_parquet_in_output_data.exists,
-        ))
+        is_legacy = any(
+            (
+                synchronized_videos_dir.exists,
+                annotated_videos_dir.exists,
+                output_data_dir.exists,
+                camera_calibration_toml.exists,
+                legacy_parquet_in_output_data.exists,
+            )
+        )
 
         return RecordingLayoutValidation(
             full_path=str(self.full_path),

@@ -5,18 +5,20 @@ import numpy as np
 from skellyforge.data_models.trajectory_3d import Trajectory3d
 from skellyforge.data_models.type_overloads import CameraIdString
 
-from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
+from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+    TriangulationConfig,
+)
 from freemocap.core.tasks.triangulation.triangulator import Triangulator
 
 logger = logging.getLogger(__name__)
 
 
 def triangulate_dict(
-        data2d_fr_mar_xy_by_camera: dict[CameraIdString, np.ndarray],
-        triangulator: Triangulator,
-        config: TriangulationConfig | None = None,
-        start_frame: int | None = None,
-        end_frame: int | None = None,
+    data2d_fr_mar_xy_by_camera: dict[CameraIdString, np.ndarray],
+    triangulator: Triangulator,
+    config: TriangulationConfig | None = None,
+    start_frame: int | None = None,
+    end_frame: int | None = None,
 ) -> Trajectory3d:
     """Triangulate pre-stacked 2D arrays (one per camera) into a 3D trajectory.
 
@@ -28,10 +30,12 @@ def triangulate_dict(
         config = TriangulationConfig()
 
     triangulator = _subset_triangulator_to_data(
-        triangulator=triangulator, data_dict=data2d_fr_mar_xy_by_camera,
+        triangulator=triangulator,
+        data_dict=data2d_fr_mar_xy_by_camera,
     )
     ordered_by_camera_name = _reorder_data_to_triangulator(
-        triangulator=triangulator, data_by_camera=data2d_fr_mar_xy_by_camera,
+        triangulator=triangulator,
+        data_by_camera=data2d_fr_mar_xy_by_camera,
     )
 
     for cam_name, data in ordered_by_camera_name.items():
@@ -68,9 +72,9 @@ def triangulate_dict(
 
 
 def _subset_triangulator_to_data(
-        *,
-        triangulator: Triangulator,
-        data_dict: dict[str, Any],
+    *,
+    triangulator: Triangulator,
+    data_dict: dict[str, Any],
 ) -> Triangulator:
     """Return a Triangulator whose cameras match the data_dict keys (substring match).
 
@@ -101,9 +105,9 @@ def _subset_triangulator_to_data(
 
 
 def _reorder_data_to_triangulator(
-        *,
-        triangulator: Triangulator,
-        data_by_camera: dict[str, np.ndarray],
+    *,
+    triangulator: Triangulator,
+    data_by_camera: dict[str, np.ndarray],
 ) -> dict[str, np.ndarray]:
     """Reorder the data dict to match the triangulator's camera order, keyed by triangulator camera names.
 

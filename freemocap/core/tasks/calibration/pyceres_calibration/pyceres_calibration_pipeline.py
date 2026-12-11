@@ -12,17 +12,32 @@ Orchestrates the full calibration flow:
 
 import logging
 
-from freemocap.core.tasks.calibration.pyceres_calibration.helpers.initialization import initialize_intrinsics, \
-    initialize_extrinsics, initialize_board_poses
-from freemocap.core.tasks.calibration.pyceres_calibration.helpers.models import PyceresCalibrationSolverConfig
-from freemocap.core.tasks.calibration.pyceres_calibration.helpers.postprocessing import pin_camera_to_origin, \
-    align_to_charuco_groundplane
-from freemocap.core.tasks.calibration.pyceres_calibration.helpers.solver import run_pyceres_bundle_adjustment
+from freemocap.core.tasks.calibration.pyceres_calibration.helpers.initialization import (
+    initialize_intrinsics,
+    initialize_extrinsics,
+    initialize_board_poses,
+)
+from freemocap.core.tasks.calibration.pyceres_calibration.helpers.models import (
+    PyceresCalibrationSolverConfig,
+)
+from freemocap.core.tasks.calibration.pyceres_calibration.helpers.postprocessing import (
+    pin_camera_to_origin,
+    align_to_charuco_groundplane,
+)
+from freemocap.core.tasks.calibration.pyceres_calibration.helpers.solver import (
+    run_pyceres_bundle_adjustment,
+)
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
 from freemocap.core.tasks.calibration.shared.calibration_result import CalibrationResult
-from freemocap.core.tasks.calibration.charuco_board.charuco_corners import CharucoCornersObservation
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
-from freemocap.core.tasks.calibration.shared.groundplane_alignment import GroundPlaneResult
+from freemocap.core.tasks.calibration.charuco_board.charuco_corners import (
+    CharucoCornersObservation,
+)
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
+from freemocap.core.tasks.calibration.shared.groundplane_alignment import (
+    GroundPlaneResult,
+)
 
 logger = logging.getLogger(__name__)
 

@@ -7,12 +7,17 @@ from skellytracker.core.detectors.keypoint_detectors.charuco import (
     CharucoDetectorConfig,
 )
 
-from freemocap.core.tasks.calibration.pyceres_calibration.helpers.models import PyceresCalibrationSolverConfig
-from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
+from freemocap.core.tasks.calibration.pyceres_calibration.helpers.models import (
+    PyceresCalibrationSolverConfig,
+)
+from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+    TriangulationConfig,
+)
 
 
 class CalibrationSolverMethod(str, Enum):
     """Which calibration solver backend to use."""
+
     ANIPOSE = "anipose"
     PYCERES = "pyceres"
 
@@ -21,11 +26,14 @@ class PosthocCalibrationPipelineConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     calibration_recording_folder: str | None = Field(
-        default=None, alias="calibrationRecordingFolder",
+        default=None,
+        alias="calibrationRecordingFolder",
     )
-    charuco_board: CharucoBoardDefinition = Field(default_factory=CharucoBoardDefinition.create_letter_size_5x3,
-                                                  alias="charucoBoard",
-                                                  description="Definition of the charuco board used for calibration")
+    charuco_board: CharucoBoardDefinition = Field(
+        default_factory=CharucoBoardDefinition.create_letter_size_5x3,
+        alias="charucoBoard",
+        description="Definition of the charuco board used for calibration",
+    )
     solver_method: CalibrationSolverMethod = Field(
         default=CalibrationSolverMethod.ANIPOSE,
         alias="solverMethod",
@@ -59,7 +67,9 @@ class PosthocCalibrationPipelineConfig(BaseModel):
             stages=[
                 DetectionStageConfig(
                     name="charuco",
-                    keypoint_detectors=[CharucoDetectorConfig(board=self.charuco_board)],
+                    keypoint_detectors=[
+                        CharucoDetectorConfig(board=self.charuco_board)
+                    ],
                 )
             ]
         )

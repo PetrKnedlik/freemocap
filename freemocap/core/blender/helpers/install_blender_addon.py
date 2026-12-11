@@ -5,9 +5,10 @@ from pathlib import Path
 
 from freemocap_blender_addon.main import ajc27_run_as_main_function
 
-from freemocap.core.blender.helpers.bpy_install_addon import \
-    INSTALL_ADDON_SCRIPT_PATH
-from freemocap.core.blender.helpers.get_best_guess_of_blender_path import get_best_guess_of_blender_path
+from freemocap.core.blender.helpers.bpy_install_addon import INSTALL_ADDON_SCRIPT_PATH
+from freemocap.core.blender.helpers.get_best_guess_of_blender_path import (
+    get_best_guess_of_blender_path,
+)
 
 FREEMOCAP_BLENDER_ADDON_PACKAGE_NAME = "freemocap_blender_addon"
 
@@ -22,7 +23,9 @@ def get_package_path(package_name: str):
         return None
 
 
-def install_freemocap_blender_addon(blender_exe_path: str, ajc_addon_main_file_path: str):
+def install_freemocap_blender_addon(
+    blender_exe_path: str, ajc_addon_main_file_path: str
+):
     addon_root_directory = Path(ajc_addon_main_file_path).parent
     addon_name = Path(addon_root_directory).name
 
@@ -41,13 +44,12 @@ def install_freemocap_blender_addon(blender_exe_path: str, ajc_addon_main_file_p
 
 
 if __name__ == "__main__":
-
-
     ajc_addon_main_file_path = inspect.getfile(ajc27_run_as_main_function)
 
     blender_path_in = get_best_guess_of_blender_path()
 
     install_freemocap_blender_addon(
-        blender_exe_path=blender_path_in, ajc_addon_main_file_path=inspect.getfile(ajc27_run_as_main_function)
+        blender_exe_path=blender_path_in,
+        ajc_addon_main_file_path=inspect.getfile(ajc27_run_as_main_function),
     )
     print("Done!")

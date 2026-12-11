@@ -7,6 +7,7 @@ algorithm based on the supplied `TriangulationConfig`.
 
 Pure numpy + cv2 (for undistortion). No aniposelib coupling.
 """
+
 import itertools
 import logging
 from pathlib import Path
@@ -22,9 +23,16 @@ from freemocap.core.tasks.calibration.shared.calibration_result import Calibrati
 from freemocap.core.tasks.triangulation.helpers.outlier_rejection import (
     triangulate_with_outlier_rejection,
 )
-from freemocap.core.tasks.triangulation.helpers.triangulate_simple import triangulate_simple, triangulate_simple_batch
-from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
-from freemocap.core.tasks.triangulation.helpers.triangulation_result import TriangulationResult
+from freemocap.core.tasks.triangulation.helpers.triangulate_simple import (
+    triangulate_simple,
+    triangulate_simple_batch,
+)
+from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+    TriangulationConfig,
+)
+from freemocap.core.tasks.triangulation.helpers.triangulation_result import (
+    TriangulationResult,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +42,9 @@ TriangulateInput = PointsByCamera | PointsArray
 
 
 def _undistort_points_for_camera(
-        *,
-        points_2d: NDArray[np.float64],
-        camera: CameraModel,
+    *,
+    points_2d: NDArray[np.float64],
+    camera: CameraModel,
 ) -> NDArray[np.float64]:
     """Undistort 2D pixel points using camera intrinsics. Returns normalized coords."""
     pts = points_2d.reshape(-1, 1, 2).astype(np.float64)
@@ -55,15 +63,17 @@ class Triangulator(BaseModel):
 
     _extrinsics_mats: NDArray[np.float64] | None = None
     # Cached per-camera cv2 inputs (computed once at construction, not on every project() call)
-    _rvecs: list | None = None   # list of (3,1) Rodrigues vectors
-    _tvecs: list | None = None   # list of (3,) translation vectors
-    _Ks: list | None = None      # list of (3,3) camera matrices
-    _dists: list | None = None   # list of distortion coefficient arrays
+    _rvecs: list | None = None  # list of (3,1) Rodrigues vectors
+    _tvecs: list | None = None  # list of (3,) translation vectors
+    _Ks: list | None = None  # list of (3,3) camera matrices
+    _dists: list | None = None  # list of distortion coefficient arrays
 
     @model_validator(mode="after")
     def _precompute(self) -> "Triangulator":
         if len(self.cameras) < 2:
-            raise ValueError(f"Triangulator requires at least 2 cameras, got {len(self.cameras)}")
+            raise ValueError(
+                f"Triangulator requires at least 2 cameras, got {len(self.cameras)}"
+            )
         ext = np.zeros((len(self.cameras), 3, 4), dtype=np.float64)
         rvecs, tvecs, Ks, dists = [], [], [], []
         for i, cam in enumerate(self.cameras):
@@ -98,9 +108,9 @@ class Triangulator(BaseModel):
 
     @classmethod
     def from_calibration_for_cameras(
-            cls,
-            calibration: CalibrationResult,
-            camera_ids: list[CameraIdString],
+        cls,
+        calibration: CalibrationResult,
+        camera_ids: list[CameraIdString],
     ) -> "Triangulator":
         """Build a triangulator with cameras ordered to match camera_ids."""
         calibration_cameras_by_id = {cam.id: cam for cam in calibration.cameras}
@@ -151,8 +161,11 @@ class Triangulator(BaseModel):
                 out[cam_idx] = np.nan
                 continue
             projected, _ = cv2.projectPoints(
-                valid_pts, self._rvecs[cam_idx], self._tvecs[cam_idx],
-                self._Ks[cam_idx], self._dists[cam_idx],
+                valid_pts,
+                self._rvecs[cam_idx],
+                self._tvecs[cam_idx],
+                self._Ks[cam_idx],
+                self._dists[cam_idx],
             )
             full = np.full((n_points, 2), np.nan, dtype=np.float64)
             full[~nan_mask] = projected.reshape(-1, 2)
@@ -164,12 +177,12 @@ class Triangulator(BaseModel):
     # =========================================================================
 
     def triangulate(
-            self,
-            *,
-            data2d: TriangulateInput,
-            config: TriangulationConfig | None = None,
-            assume_undistorted_normalized: bool = False,
-            camera_order: list[CameraIdString] | None = None,
+        self,
+        *,
+        data2d: TriangulateInput,
+        config: TriangulationConfig | None = None,
+        assume_undistorted_normalized: bool = False,
+        camera_order: list[CameraIdString] | None = None,
     ) -> TriangulationResult:
         """Triangulate 2D pixel observations into 3D.
 
@@ -206,7 +219,9 @@ class Triangulator(BaseModel):
                 f"via Triangulator.from_calibration_for_cameras(...) with the desired order."
             )
 
-        stacked, was_single_frame, n_frames, n_points = self._normalize_input(data2d=data2d)
+        stacked, was_single_frame, n_frames, n_points = self._normalize_input(
+            data2d=data2d
+        )
 
         if assume_undistorted_normalized:
             undistorted = stacked
@@ -215,7 +230,9 @@ class Triangulator(BaseModel):
             for cam_idx in range(self.n_cameras):
                 pts = stacked[cam_idx].reshape(-1, 2).astype(np.float64)
                 pts_cv = pts.reshape(-1, 1, 2)
-                und = cv2.undistortPoints(pts_cv, self._Ks[cam_idx], self._dists[cam_idx])
+                und = cv2.undistortPoints(
+                    pts_cv, self._Ks[cam_idx], self._dists[cam_idx]
+                )
                 undistorted[cam_idx] = und.reshape(n_frames, n_points, 2)
 
         # Flatten frames * points -> (n_cameras, n_flat, 2)
@@ -227,21 +244,28 @@ class Triangulator(BaseModel):
 
         # Per-point validity: True where the 2D observation is not NaN.
         valid_all = ~np.isnan(und_flat[:, :, 0])  # (n_cameras, n_flat)
-        n_valid_per_pt = valid_all.sum(axis=0)     # (n_flat,)
+        n_valid_per_pt = valid_all.sum(axis=0)  # (n_flat,)
 
         # --- Batch path: points visible in ALL cameras (common case for RTMPose) ---
-        all_cams_valid = valid_all.all(axis=0) & (n_valid_per_pt >= config.minimum_cameras_for_triangulation)
+        all_cams_valid = valid_all.all(axis=0) & (
+            n_valid_per_pt >= config.minimum_cameras_for_triangulation
+        )
         batch_idx = np.where(all_cams_valid)[0]
 
         if batch_idx.size > 0:
             # (n_batch, n_cameras, 2) — rearrange from (n_cameras, n_batch, 2)
-            pts_batch = np.ascontiguousarray(und_flat[:, batch_idx, :].transpose(1, 0, 2))
+            pts_batch = np.ascontiguousarray(
+                und_flat[:, batch_idx, :].transpose(1, 0, 2)
+            )
             p3d_batch = triangulate_simple_batch(
                 points_batch=pts_batch, extrinsics_mats=self._extrinsics_mats
             )  # (n_batch, 3)
 
             if config.use_outlier_rejection:
-                logger.info("Using outlier rejection with target reprojection error %.4f", config.target_reprojection_error)
+                logger.info(
+                    "Using outlier rejection with target reprojection error %.4f",
+                    config.target_reprojection_error,
+                )
                 # Batch-project to check normalized reprojection error
                 n_batch = batch_idx.size
                 hom = np.concatenate(
@@ -252,7 +276,9 @@ class Triangulator(BaseModel):
                 with np.errstate(invalid="ignore", divide="ignore"):
                     proj_2d = proj[:, :2, :] / z[:, None, :]  # (n_cameras, 2, n_batch)
                 proj_2d_T = proj_2d.transpose(2, 0, 1)  # (n_batch, n_cameras, 2)
-                mean_errors = np.linalg.norm(proj_2d_T - pts_batch, axis=2).mean(axis=1)  # (n_batch,)
+                mean_errors = np.linalg.norm(proj_2d_T - pts_batch, axis=2).mean(
+                    axis=1
+                )  # (n_batch,)
 
                 good_mask = mean_errors < config.target_reprojection_error
                 good_global = batch_idx[good_mask]
@@ -277,7 +303,10 @@ class Triangulator(BaseModel):
                 weights_flat[batch_idx, :] = 1.0 / self.n_cameras
 
         # --- Per-point path: points with partial camera coverage ---
-        for pt_idx in np.where(~all_cams_valid & (n_valid_per_pt >= config.minimum_cameras_for_triangulation))[0]:
+        for pt_idx in np.where(
+            ~all_cams_valid
+            & (n_valid_per_pt >= config.minimum_cameras_for_triangulation)
+        )[0]:
             subp = und_flat[:, pt_idx, :]  # (n_cameras, 2)
             valid_idx = np.where(valid_all[:, pt_idx])[0]
             n_valid = len(valid_idx)
@@ -313,11 +342,17 @@ class Triangulator(BaseModel):
         if was_single_frame:
             points_3d = points_3d_flat.reshape(n_points, 3)
             per_camera_weights = weights_flat.reshape(n_points, self.n_cameras)
-            reprojection_error = reprojection_error_flat.reshape(self.n_cameras, n_points)
+            reprojection_error = reprojection_error_flat.reshape(
+                self.n_cameras, n_points
+            )
         else:
             points_3d = points_3d_flat.reshape(n_frames, n_points, 3)
-            per_camera_weights = weights_flat.reshape(n_frames, n_points, self.n_cameras)
-            reprojection_error = reprojection_error_flat.reshape(self.n_cameras, n_frames, n_points)
+            per_camera_weights = weights_flat.reshape(
+                n_frames, n_points, self.n_cameras
+            )
+            reprojection_error = reprojection_error_flat.reshape(
+                self.n_cameras, n_frames, n_points
+            )
 
         return TriangulationResult(
             points_3d=points_3d,
@@ -330,12 +365,12 @@ class Triangulator(BaseModel):
     # =========================================================================
 
     def _batch_outlier_rejection(
-            self,
-            *,
-            pts_batch: NDArray[np.float64],
-            p3d_default: NDArray[np.float64],
-            default_mean_errors: NDArray[np.float64],
-            config: "TriangulationConfig",
+        self,
+        *,
+        pts_batch: NDArray[np.float64],
+        p3d_default: NDArray[np.float64],
+        default_mean_errors: NDArray[np.float64],
+        config: "TriangulationConfig",
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """Vectorized subset-ensemble outlier rejection for P points simultaneously.
 
@@ -359,13 +394,13 @@ class Triangulator(BaseModel):
         max_drop = config.maximum_cameras_to_drop
 
         # Initialise weighted ensemble accumulators using the default (all-cameras) result
-        default_weights = np.exp(-5.0 * default_mean_errors / target)   # (P,)
-        weighted_p3d_sum = p3d_default * default_weights[:, None]        # (P, 3)
-        total_weight = default_weights.copy()                             # (P,)
+        default_weights = np.exp(-5.0 * default_mean_errors / target)  # (P,)
+        weighted_p3d_sum = p3d_default * default_weights[:, None]  # (P, 3)
+        total_weight = default_weights.copy()  # (P,)
         cam_weights_acc = np.full((P, n_cam), 0.0, dtype=np.float64)
-        cam_weights_acc += default_weights[:, None]                      # broadcast (P, n_cam)
+        cam_weights_acc += default_weights[:, None]  # broadcast (P, n_cam)
 
-        best_p3d = p3d_default.copy()          # (P, 3)
+        best_p3d = p3d_default.copy()  # (P, 3)
         best_errors = default_mean_errors.copy()  # (P,)
 
         local_indices = list(range(n_cam))
@@ -377,7 +412,7 @@ class Triangulator(BaseModel):
 
             for combo in itertools.combinations(local_indices, selected):
                 combo_arr = np.array(combo, dtype=np.intp)
-                pts_sub = pts_batch[:, combo_arr, :]        # (P, selected, 2)
+                pts_sub = pts_batch[:, combo_arr, :]  # (P, selected, 2)
                 ext_sub = self._extrinsics_mats[combo_arr]  # (selected, 3, 4)
 
                 # Triangulate all P points for this camera subset in one SVD call
@@ -389,15 +424,17 @@ class Triangulator(BaseModel):
                 hom = np.concatenate(
                     [p3d_sub, np.ones((P, 1), dtype=np.float64)], axis=1
                 )  # (P, 4)
-                proj = ext_sub @ hom.T   # (selected, 3, P)
+                proj = ext_sub @ hom.T  # (selected, 3, P)
                 z = proj[:, 2, :]
                 with np.errstate(invalid="ignore", divide="ignore"):
-                    proj_2d = proj[:, :2, :] / z[:, None, :]   # (selected, 2, P)
-                proj_2d_T = proj_2d.transpose(2, 0, 1)          # (P, selected, 2)
-                mean_errs = np.linalg.norm(proj_2d_T - pts_sub, axis=2).mean(axis=1)  # (P,)
+                    proj_2d = proj[:, :2, :] / z[:, None, :]  # (selected, 2, P)
+                proj_2d_T = proj_2d.transpose(2, 0, 1)  # (P, selected, 2)
+                mean_errs = np.linalg.norm(proj_2d_T - pts_sub, axis=2).mean(
+                    axis=1
+                )  # (P,)
 
                 # Accumulate weighted ensemble
-                weights = np.exp(-5.0 * mean_errs / target)     # (P,)
+                weights = np.exp(-5.0 * mean_errs / target)  # (P,)
                 weighted_p3d_sum += p3d_sub * weights[:, None]
                 total_weight += weights
                 cam_weights_acc[:, combo_arr] += weights[:, None]
@@ -410,7 +447,9 @@ class Triangulator(BaseModel):
         # Build output: weighted ensemble where weight > threshold, else best
         valid_w = total_weight > 1e-12
         safe_w = np.where(valid_w, total_weight, 1.0)
-        weighted_p3d = np.where(valid_w[:, None], weighted_p3d_sum / safe_w[:, None], best_p3d)
+        weighted_p3d = np.where(
+            valid_w[:, None], weighted_p3d_sum / safe_w[:, None], best_p3d
+        )
         cam_weights = np.where(valid_w[:, None], cam_weights_acc / safe_w[:, None], 0.0)
 
         # If best never improved over default, revert to default with flat weights
@@ -421,9 +460,9 @@ class Triangulator(BaseModel):
         return weighted_p3d, cam_weights
 
     def _normalize_input(
-            self,
-            *,
-            data2d: TriangulateInput,
+        self,
+        *,
+        data2d: TriangulateInput,
     ) -> tuple[NDArray[np.float64], bool, int, int]:
         """Normalize all accepted input shapes to (n_cameras, n_frames, n_points, 2).
 
@@ -440,7 +479,9 @@ class Triangulator(BaseModel):
                     f"data2d has {n_cams} cameras but triangulator has {self.n_cameras}"
                 )
             if n_dims not in (2, 3):
-                raise ValueError(f"Last dim must be 2 (xy) or 3 (xyz, slicing :2), got {n_dims}")
+                raise ValueError(
+                    f"Last dim must be 2 (xy) or 3 (xyz, slicing :2), got {n_dims}"
+                )
             stacked = arr[..., :2].reshape(n_cams, 1, n_points, 2)
             return stacked, True, 1, n_points
 
@@ -451,7 +492,9 @@ class Triangulator(BaseModel):
                     f"data2d has {n_cams} cameras but triangulator has {self.n_cameras}"
                 )
             if n_dims not in (2, 3):
-                raise ValueError(f"Last dim must be 2 (xy) or 3 (xyz, slicing :2), got {n_dims}")
+                raise ValueError(
+                    f"Last dim must be 2 (xy) or 3 (xyz, slicing :2), got {n_dims}"
+                )
             return arr[..., :2], False, n_frames, n_points
 
         raise ValueError(
@@ -460,9 +503,9 @@ class Triangulator(BaseModel):
         )
 
     def _normalize_dict(
-            self,
-            *,
-            points_2d_by_camera: PointsByCamera,
+        self,
+        *,
+        points_2d_by_camera: PointsByCamera,
     ) -> tuple[NDArray[np.float64], bool, int, int]:
         id_to_idx = {name: i for i, name in enumerate(self.camera_ids)}
         for camera_id in points_2d_by_camera:
@@ -480,7 +523,9 @@ class Triangulator(BaseModel):
         n_frames, n_points = first_array.shape[0], first_array.shape[1]
 
         stacked = np.full(
-            (self.n_cameras, n_frames, n_points, 2), np.nan, dtype=np.float64,
+            (self.n_cameras, n_frames, n_points, 2),
+            np.nan,
+            dtype=np.float64,
         )
         for camera_id, data in points_2d_by_camera.items():
             if data.shape != (n_frames, n_points, 2):
@@ -493,10 +538,10 @@ class Triangulator(BaseModel):
         return stacked, False, n_frames, n_points
 
     def _compute_reprojection_error_flat(
-            self,
-            *,
-            points_3d_flat: NDArray[np.float64],
-            data2d_pixel_flat: NDArray[np.float64],
+        self,
+        *,
+        points_3d_flat: NDArray[np.float64],
+        data2d_pixel_flat: NDArray[np.float64],
     ) -> NDArray[np.float64]:
         """Compute per-camera Euclidean pixel reprojection error. Returns (n_cameras, n_flat)."""
         projected = self.project(points_3d=points_3d_flat)
@@ -507,10 +552,10 @@ class Triangulator(BaseModel):
         return norm
 
     def _compute_reprojection_error_flat_normalized(
-            self,
-            *,
-            points_3d_flat: NDArray[np.float64],
-            data2d_normalized_flat: NDArray[np.float64],
+        self,
+        *,
+        points_3d_flat: NDArray[np.float64],
+        data2d_normalized_flat: NDArray[np.float64],
     ) -> NDArray[np.float64]:
         """Per-camera Euclidean reprojection error in undistorted-normalized coords."""
         n_flat = points_3d_flat.shape[0]
@@ -537,10 +582,10 @@ class Triangulator(BaseModel):
     # =========================================================================
 
     def signed_reprojection_error(
-            self,
-            *,
-            points_3d: NDArray[np.float64],
-            points_2d_pixel: NDArray[np.float64],
+        self,
+        *,
+        points_3d: NDArray[np.float64],
+        points_2d_pixel: NDArray[np.float64],
     ) -> NDArray[np.float64]:
         """Signed pixel reprojection error per camera, per point.
 
@@ -559,17 +604,18 @@ class Triangulator(BaseModel):
         return error
 
     def mean_reprojection_error(
-            self,
-            *,
-            points_3d: NDArray[np.float64],
-            points_2d_pixel: NDArray[np.float64],
+        self,
+        *,
+        points_3d: NDArray[np.float64],
+        points_2d_pixel: NDArray[np.float64],
     ) -> NDArray[np.float64]:
         """Mean Euclidean reprojection error per point, averaged across valid cameras.
 
         Returns shape (n_points,) - NaN for points with fewer than 2 valid observations.
         """
         signed = self.signed_reprojection_error(
-            points_3d=points_3d, points_2d_pixel=points_2d_pixel,
+            points_3d=points_3d,
+            points_2d_pixel=points_2d_pixel,
         )
         norm = np.linalg.norm(signed, axis=2)  # (n_cameras, n_points)
         valid = ~np.isnan(norm)

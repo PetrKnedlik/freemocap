@@ -9,7 +9,9 @@ from freemocap.utilities.get_video_paths import get_video_paths
 logger = logging.getLogger(__name__)
 
 
-def get_number_of_frames_of_videos_in_a_folder(folder_path: Union[str, Path]) -> dict[str, int]:
+def get_number_of_frames_of_videos_in_a_folder(
+    folder_path: Union[str, Path],
+) -> dict[str, int]:
     """
     Get the number of frames in the first video in a folder
     """
