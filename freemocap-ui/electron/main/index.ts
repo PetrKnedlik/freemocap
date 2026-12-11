@@ -1,8 +1,8 @@
 // electron/main/index.ts
-import {app, BrowserWindow} from 'electron';
+import {app, BrowserWindow, session} from 'electron';
 import {setupIPC} from './ipc';
 import {WindowManager} from './services/window-manager';
-import {PythonServer} from './services/python-server';
+import {API_TOKEN, API_TOKEN_HEADER, PythonServer} from './services/python-server';
 import {UpdateHandler} from './services/update-handler';
 import {LifecycleLogger} from './services/logger';
 import {buildApplicationMenu} from './services/menu-builder';
@@ -39,6 +39,14 @@ if (!gotTheLock) {
     app.whenReady().then(async () => {
         LifecycleLogger.logProcessInfo();
         console.log('App is ready');
+
+        session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
+            const {hostname} = new URL(details.url);
+            if (hostname === 'localhost' || hostname === '127.0.0.1') {
+                details.requestHeaders[API_TOKEN_HEADER] = API_TOKEN;
+            }
+            callback({requestHeaders: details.requestHeaders});
+        });
 
         // Setup IPC
         setupIPC();

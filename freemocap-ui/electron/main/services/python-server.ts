@@ -1,4 +1,5 @@
 import {spawn, ChildProcess} from 'child_process';
+import {randomBytes} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {LifecycleLogger} from "./logger";
@@ -13,6 +14,9 @@ let pythonProcess: ChildProcess | null = null;
 const PORT_SENTINEL = "FREEMOCAP_PORT";
 const DEFAULT_PORT = 53117;
 const PORT_DISCOVERY_TIMEOUT_MS = 30_000;
+export const API_TOKEN_ENV_VAR = 'FREEMOCAP_API_TOKEN';
+export const API_TOKEN_HEADER = 'X-Freemocap-Token';
+export const API_TOKEN = process.env.FREEMOCAP_API_TOKEN ?? randomBytes(32).toString('hex');
 
 export interface ExecutableCandidate {
     name: string;
@@ -57,6 +61,7 @@ export class PythonServer {
                     ...process.env,
                     // Tell the Python server which data folder to use (see base-folder.ts).
                     [FREEMOCAP_BASE_FOLDER_ENV_VAR]: getBaseDataFolder(),
+                    [API_TOKEN_ENV_VAR]: API_TOKEN,
                 },
             });
 

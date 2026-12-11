@@ -8,11 +8,7 @@ Method: 10 read-only agents, one per area (API, app/system, pipeline, calibratio
 
 ## Must fix
 
-1. **Any website can control the local server** ([cors.py:5-11](../freemocap/api/middleware/cors.py#L5-L11), [websocket_connect.py:10-12](../freemocap/api/websocket/websocket_connect.py#L10-L12))
-   - **What this is:** CORS (the browser rule that says which websites may call a server) allows every origin, with credentials. The websocket accepts every connection.
-   - **Problem:** A page the user visits can read any `.parquet`/video via `/playback/parquet?path=…`, list folders, POST `/blender/open` with any `blenderExePath` (the server runs that exe), call `/shutdown`, or open the websocket and watch the live cameras.
-   - **Fix:** Set `allow_origins` to the real UI origins (Vite dev URL + the packaged app's origin, check which Origin header Electron sends), drop `allow_credentials`, and reject websocket/HTTP requests whose `Origin` header is set and not in that list.
-   - **If we skip it:** Any browser tab can read recordings, launch programs and kill a capture.
+- [x] 1. Any website can control the local server — Electron passes a random token to the server and adds it to every request; without a token, only localhost origins get in.
 - [x] 2. One bad websocket message kills the app — bad/non-object JSON is logged and skipped; `frameNumber` coerced to int.
 3. **Recoverable realtime errors kill the whole server** ([realtime_aggregator_node.py:481-516](../freemocap/core/pipeline/realtime/realtime_aggregator_node.py#L481-L516), [camera_node.py:276-280,334-337](../freemocap/core/pipeline/realtime/camera_node.py#L276-L280), [realtime_pipeline.py:135-155](../freemocap/core/pipeline/realtime/realtime_pipeline.py#L135-L155))
    - **What this is:** The aggregator joins one frame from every camera.
