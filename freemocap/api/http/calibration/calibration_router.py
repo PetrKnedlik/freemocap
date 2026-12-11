@@ -212,7 +212,9 @@ def _latest_camera_images() -> dict:
         for camera_id, frame in (group.get_latest_frames() or {}).items():
             rotation = int(frame.frame_metadata.camera_info.rotation[0])
             image = frame.image[0]
-            images[str(camera_id)] = cv2.rotate(image, rotation) if rotation != -1 else image.copy()
+            images[str(camera_id)] = (
+                cv2.rotate(image, rotation) if rotation != -1 else image.copy()
+            )
     return images
 
 
@@ -222,7 +224,10 @@ def check_calibration_snapshot() -> dict:
     if not images:
         raise HTTPException(status_code=409, detail="No camera frames available")
     cameras = check_snapshot(images)
-    return {"valid": all(c["status"] == "ok" for c in cameras.values()), "cameras": cameras}
+    return {
+        "valid": all(c["status"] == "ok" for c in cameras.values()),
+        "cameras": cameras,
+    }
 
 
 @calibration_router.post("/recording/stop")
@@ -238,7 +243,10 @@ async def stop_calibration_recording(
             logger.warning("No active recording to stop")
             return {"success": True}
         if snapshot_images:
-            save_snapshot(snapshot_images, Path(recording_info.full_recording_path) / SNAPSHOT_FOLDER_NAME)
+            save_snapshot(
+                snapshot_images,
+                Path(recording_info.full_recording_path) / SNAPSHOT_FOLDER_NAME,
+            )
 
         # Notify realtime pipelines that calibration recording has stopped
         # so the CharucoRecorderNode flushes its buffer to the cache file.
