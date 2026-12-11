@@ -13,11 +13,7 @@ from freemocap.core.blender.animation_clips import (
     load_clips,
     save_clips,
 )
-from freemocap.core.blender.blender_export_config import BlenderExportConfig
 from freemocap.core.blender.export_to_blender import export_to_blender
-from freemocap.core.blender.helpers.install_blender_addon import (
-    install_freemocap_blender_addon,
-)
 from freemocap.core.blender.helpers.get_best_guess_of_blender_path import (
     get_best_guess_of_blender_path,
 )
@@ -25,7 +21,10 @@ from freemocap.system.recording_status.recording_status import (
     compute_recording_status,
     detect_blender_input_detector,
 )
-from freemocap.system.default_paths import FREEMOCAP_TEST_DATA_PATH
+from freemocap.system.default_paths import (
+    FREEMOCAP_TEST_DATA_PATH,
+    get_blend_export_path,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -41,21 +40,6 @@ class DetectBlenderResponse(BaseModel):
     message: str | None = None
 
 
-class InstallAddonRequest(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-        json_schema_extra={"example": {"blenderExePath": None}},
-    )
-    blender_exe_path: str | None = Field(
-        alias="blenderExePath", default=None, examples=[None]
-    )
-
-
-class InstallAddonResponse(BaseModel):
-    success: bool
-    message: str | None = None
-
-
 class ExportToBlenderRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -64,7 +48,6 @@ class ExportToBlenderRequest(BaseModel):
                 "recordingFolderPath": FREEMOCAP_TEST_DATA_PATH,
                 "blenderExePath": None,
                 "autoOpenBlendFile": True,
-                "blenderExportConfig": {"formats": []},
             }
         },
     )
@@ -75,16 +58,10 @@ class ExportToBlenderRequest(BaseModel):
         alias="blenderExePath", default=None, examples=[None]
     )
     auto_open_blend_file: bool = Field(alias="autoOpenBlendFile", default=True)
-    blender_export_config: BlenderExportConfig = Field(
-        alias="blenderExportConfig",
-        default_factory=BlenderExportConfig,
-        description="Options forwarded to the Blender addon's 3D model export step.",
-    )
 
     @property
     def blend_file_path(self):
-        recording_name = Path(self.recording_folder_path).stem
-        return str(Path(self.recording_folder_path) / f"{recording_name}.blend")
+        return str(get_blend_export_path(self.recording_folder_path))
 
 
 class ExportToBlenderResponse(BaseModel):
@@ -172,37 +149,6 @@ def detect_blender() -> DetectBlenderResponse:
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@blender_router.post("/addon/install")
-def install_addon(request: InstallAddonRequest) -> InstallAddonResponse:
-    """Install the freemocap_blender_addon into Blender (optional, not required for export)."""
-    try:
-        if request.blender_exe_path is None:
-            request.blender_exe_path = get_best_guess_of_blender_path()
-        blender_exe = Path(request.blender_exe_path)
-        if not blender_exe.is_file():
-            raise HTTPException(
-                status_code=400,
-                detail=f"Blender executable not found at: {request.blender_exe_path}",
-            )
-
-        from freemocap_blender_addon.main import ajc27_run_as_main_function
-
-        ajc_addon_main_file_path = inspect.getfile(ajc27_run_as_main_function)
-
-        install_freemocap_blender_addon(
-            blender_exe_path=str(blender_exe),
-            ajc_addon_main_file_path=ajc_addon_main_file_path,
-        )
-        return InstallAddonResponse(
-            success=True, message="Addon installed successfully"
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception(f"Error installing addon: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
 @blender_router.post("/export")
 def export_to_blender_endpoint(
     request: ExportToBlenderRequest,
@@ -232,7 +178,6 @@ def export_to_blender_endpoint(
             blend_file_path=request.blend_file_path,
             blender_exe_path=str(blender_exe),
             open_file_on_completion=request.auto_open_blend_file,
-            blender_export_config=request.blender_export_config.model_dump(),
         )
 
         return ExportToBlenderResponse(

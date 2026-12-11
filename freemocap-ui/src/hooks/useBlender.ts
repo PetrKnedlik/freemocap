@@ -1,22 +1,20 @@
 import {useCallback, useEffect} from 'react';
 import {useAppDispatch, useAppSelector} from '@/store/hooks';
 import {
-    autoOpenBlendFileToggled,
     blenderErrorCleared,
     blenderExePathChanged,
     blenderExePathCleared,
     detectBlender,
     exportRecordingToBlender,
-    exportToBlenderToggled,
     openRecordingInBlender,
     selectBlender,
-    selectEffectiveBlenderExePath,
+    selectBlenderExePath,
 } from '@/store/slices/blender';
 
 export function useBlender() {
     const dispatch = useAppDispatch();
     const blender = useAppSelector(selectBlender);
-    const effectiveBlenderExePath = useAppSelector(selectEffectiveBlenderExePath);
+    const effectiveBlenderExePath = useAppSelector(selectBlenderExePath);
 
     useEffect(() => {
         if (!blender.hasDetected && !blender.isDetecting) {
@@ -38,20 +36,6 @@ export function useBlender() {
     const clearBlenderExePath = useCallback(() => {
         dispatch(blenderExePathCleared());
     }, [dispatch]);
-
-    const setExportToBlenderEnabled = useCallback(
-        (enabled: boolean) => {
-            dispatch(exportToBlenderToggled(enabled));
-        },
-        [dispatch]
-    );
-
-    const setAutoOpenBlendFile = useCallback(
-        (enabled: boolean) => {
-            dispatch(autoOpenBlendFileToggled(enabled));
-        },
-        [dispatch]
-    );
 
     const triggerBlenderExport = useCallback(
         (recordingFolderPath?: string) => {
@@ -83,8 +67,6 @@ export function useBlender() {
         blenderExePath: blender.blenderExePath,
         detectedBlenderExePath: blender.detectedBlenderExePath,
         effectiveBlenderExePath,
-        exportToBlenderEnabled: blender.exportToBlenderEnabled,
-        autoOpenBlendFile: blender.autoOpenBlendFile,
         isExporting: blender.isExporting,
         isDetecting: blender.isDetecting,
         isOpening: blender.isOpening,
@@ -94,8 +76,6 @@ export function useBlender() {
         redetectBlender,
         setBlenderExePath,
         clearBlenderExePath,
-        setExportToBlenderEnabled,
-        setAutoOpenBlendFile,
         triggerBlenderExport,
         triggerOpenInBlender,
         clearError,

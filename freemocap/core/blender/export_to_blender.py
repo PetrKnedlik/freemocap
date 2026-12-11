@@ -19,34 +19,10 @@ from freemocap.system.recording_status.recording_status import (
     raise_if_not_blender_ready,
     detect_blender_input_detector,
 )
+from freemocap.system.default_paths import get_blend_export_path
 from freemocap.utilities.open_file import open_file
 
 logger = logging.getLogger(__name__)
-
-RAW_3D_NPY_FILE_NAME = "3dData_numFrames_numTrackedPoints_spatialXYZ.npy"
-REPROJECTION_ERROR_NPY_FILE_NAME = (
-    "3dData_numFrames_numTrackedPoints_reprojectionError.npy"
-)
-FULL_REPROJECTION_ERROR_NPY_FILE_NAME = (
-    "3dData_numCams_numFrames_numTrackedPoints_reprojectionError.npy"
-)
-REPROJECTION_FILTERED_PREFIX = "reprojection_filtered_"
-
-DATA_3D_NPY_FILE_NAME = "skeleton_3d.npy"
-RIGID_BONES_NPY_FILE_NAME = "rigid_bones_3d.npy"
-BODY_3D_DATAFRAME_CSV_FILE_NAME = "body_3d_xyz.csv"
-RIGHT_HAND_3D_DATAFRAME_CSV_FILE_NAME = "right_hand_right_hand.csv"  # TODO -  the names are duplicated in the right/left hand, needs fixed in skellyforge.skellymodels.human (i think?)
-LEFT_HAND_3D_DATAFRAME_CSV_FILE_NAME = "left_hand_left_hand.csv"  # TODO -  the names are duplicated in the right/left hand, needs fixed in skellyforge.skellymodels.human (i think?)
-FACE_3D_DATAFRAME_CSV_FILE_NAME = "face_3d_xyz.csv"
-
-OLD_DATA_2D_NPY_FILE_NAME = (
-    "mediapipe2dData_numCams_numFrames_numTrackedPoints_pixelXY.npy"
-)
-OLD_RAW_3D_NPY_FILE_NAME = "mediapipe3dData_numFrames_numTrackedPoints_spatialXYZ.npy"
-OLD_REPROJECTION_ERROR_NPY_FILE_NAME = (
-    "mediapipe3dData_numFrames_numTrackedPoints_reprojectionError.npy"
-)
-OLD_DATA_3D_NPY_FILE_NAME = "mediaPipeSkel_3d_body_hands_face.npy"
 
 
 def run_subprocess(command_list: List[str]):
@@ -57,41 +33,14 @@ def run_subprocess(command_list: List[str]):
     return process
 
 
-def _addon_config_payload(blender_export_config: dict | None) -> dict:
-    """Map API-level option names into the freemocap_blender_addon's Config namespace.
-
-    The addon's Config groups its options into sections (export_3d_model, add_rig,
-    ...), which is an addon-side detail. This is the boundary that translates, so
-    the HTTP/CLI contract can stay flat. Only keys the caller actually supplied are
-    forwarded; anything omitted keeps the addon's own default.
-    """
-    config_in = blender_export_config or {}
-    payload: dict = {}
-
-    if "formats" in config_in:
-        payload["export_3d_model"] = {"formats": config_in["formats"]}
-    if "rest_pose" in config_in:
-        payload["add_rig"] = {"rest_pose": config_in["rest_pose"]}
-
-    # Several options can land in the same addon section, so collect them rather
-    # than assigning the section once per option.
-    motion_cleanup = {
-        key: config_in[key]
-        for key in ("apply_foot_locking", "limit_hand_markers_range_of_motion")
-        if key in config_in
-    }
-    if motion_cleanup:
-        payload["motion_cleanup"] = motion_cleanup
-
-    rig_action = {
-        key: config_in[key]
-        for key in ("smoothing_hz", "key_tolerance", "fingers")
-        if key in config_in
-    }
-    if rig_action:
-        payload["rig_action"] = rig_action
-
-    return payload
+ADDON_CONFIG = {
+    "export_3d_model": {"formats": []},
+    "add_rig": {"rest_pose": "tpose"},
+    "motion_cleanup": {
+        "apply_foot_locking": True,
+        "limit_hand_markers_range_of_motion": False,
+    },
+}
 
 
 def export_to_blender(
@@ -100,7 +49,6 @@ def export_to_blender(
     blend_file_path: str | Path | None = None,
     blender_exe_path: str | Path | None = None,
     open_file_on_completion: bool = True,
-    blender_export_config: dict | None = None,
 ):
     if detector != "mediapipe":
         message = (
@@ -113,14 +61,12 @@ def export_to_blender(
 
     raise_if_not_blender_ready(recording_folder_path, detector=detector)
 
-    if blender_exe_path is None:
-        blender_exe_path: Path = Path(get_best_guess_of_blender_path())
-        if not blender_exe_path.is_file():
-            raise RuntimeError(f"Blender executable not found at: {blender_exe_path}")
+    blender_exe_path = blender_exe_path or get_best_guess_of_blender_path()
+    if blender_exe_path is None or not Path(blender_exe_path).is_file():
+        raise RuntimeError(f"Blender executable not found (got {blender_exe_path})")
     if blend_file_path is None:
-        blend_file_path = (
-            Path(recording_folder_path) / f"{Path(recording_folder_path).stem}.blend"
-        )
+        blend_file_path = get_blend_export_path(recording_folder_path)
+    Path(blend_file_path).parent.mkdir(parents=True, exist_ok=True)
 
     # Resolve the site-packages directory containing freemocap_blender_addon
     # so we can inject it into Blender's sys.path (no addon installation needed)
@@ -134,10 +80,10 @@ def export_to_blender(
     # function returns repr() of the wrapper, not the source file path.
     simple_run_script = run_blender_export_module.__file__
 
-    addon_config_payload = _addon_config_payload(blender_export_config)
+    addon_config_payload = dict(ADDON_CONFIG)
     clips = load_clips(recording_folder_path).model_dump()["clips"]
     if clips:
-        addon_config_payload.setdefault("rig_action", {})["clips"] = clips
+        addon_config_payload["rig_action"] = {"clips": clips}
         logger.info(
             f"Exporting {len(clips)} clip(s) from {CLIPS_FILE_NAME}: {[c['name'] for c in clips]}"
         )
@@ -182,4 +128,3 @@ def export_to_blender(
         )
 
     logger.debug("Done with blender add on")
-    blender_process.terminate()  # manually terminate the process

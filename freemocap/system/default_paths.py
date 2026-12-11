@@ -78,6 +78,14 @@ def get_default_freemocap_recordings_path() -> str:
     return str(Path(get_default_freemocap_base_folder_path()) / "recordings")
 
 
+def get_blend_export_path(recording_folder: str | Path) -> Path:
+    return (
+        Path(get_default_freemocap_base_folder_path())
+        / "exports"
+        / f"{Path(recording_folder).name}.blend"
+    )
+
+
 FREEMOCAP_TEST_DATA_PATH = str(
     Path(get_default_freemocap_recordings_path()) / "freemocap_test_data"
 )

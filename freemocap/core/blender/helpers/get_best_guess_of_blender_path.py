@@ -15,20 +15,16 @@ def guess_blender_exe_path_from_path(base_path: Union[str, Path]) -> Optional[Pa
         return
 
     if blender_folder_paths:
-        if len(blender_folder_paths) == 0:
-            return None
-
-        best_guess = blender_folder_paths[-1]
-
-        return best_guess
+        return sorted(blender_folder_paths)[-1]
 
 
 def get_best_guess_of_blender_path():
     if platform.system() == "Windows":
         # check all lettered drives and the user's home directory
         paths_to_check = [
-            Path(f"{letter}:/Program Files/Blender Foundation")
+            Path(f"{letter}:/{folder}/Blender Foundation")
             for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+            for folder in ("Program Files", "Programs")
         ]
 
         paths_to_check.append(Path.home() / "Blender Foundation")

@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-MAX_REFINE_PASSES = 6
+MAX_WORLD_PASSES = 12
 FINGER_SKIP = {
     "all": (),
     "three": ("f_ring", "f_pinky", "palm.03", "palm.04"),
@@ -50,7 +50,7 @@ def reduce_keys(x: np.ndarray, scale: np.ndarray, tolerance: float) -> np.ndarra
 
 def bake_rig_action(
     smoothing_hz: float = 0.0,
-    key_tolerance: float = 2.0,
+    key_tolerance: float = 5.0,
     fingers: str = "three",
     clips: list[dict] | None = None,
 ) -> None:
@@ -66,10 +66,15 @@ def bake_rig_action(
     frames = list(range(scene.frame_start, scene.frame_end))
     bones = list(rig.pose.bones)
 
+    def world_tails() -> np.ndarray:
+        return np.array([rig.matrix_world @ pb.tail for pb in bones]) * 1000
+
     loc = np.zeros((len(frames), len(bones), 3))
     rot = np.zeros((len(frames), len(bones), 4))
+    tails = np.zeros((len(frames), len(bones), 3))
     for fi, f in enumerate(frames):
         scene.frame_set(f)
+        tails[fi] = world_tails()
         for bi, pb in enumerate(bones):
             basis = rig.convert_space(
                 pose_bone=pb, matrix=pb.matrix, from_space="POSE", to_space="LOCAL"
@@ -94,7 +99,7 @@ def bake_rig_action(
     if rig.animation_data is None:
         rig.animation_data_create()
 
-    skip = FINGER_SKIP[fingers]
+    skip = FINGER_SKIP[fingers] + ("heel",)
     keyed = [(bi, pb) for bi, pb in enumerate(bones) if not pb.name.startswith(skip)]
 
     def write_keys(action, pb, channels, kept, frame_arr):
@@ -117,46 +122,84 @@ def bake_rig_action(
                 fc.update()
                 yield fc, values[:, idx]
 
+    chains = {
+        bi: [bones.index(p) for p in [pb, *pb.parent_recursive]] for bi, pb in keyed
+    }
+    keyed_ids = {bi for bi, _ in keyed}
+    ends = [
+        bi
+        for bi, pb in keyed
+        if not pb.name.startswith(FINGER_SKIP["none"])
+        and not any(bones.index(c) in keyed_ids for c in pb.children)
+    ]
+    print(f"bake_rig_action: world-checked bones {[bones[bi].name for bi in ends]}")
+
+    def evaluate(frame_arr: np.ndarray, lo: int) -> np.ndarray:
+        got = np.zeros((len(frame_arr), len(bones), 3))
+        for i, f in enumerate(frame_arr):
+            scene.frame_set(int(f))
+            got[i] = world_tails()
+        return np.linalg.norm(got - tails[lo : lo + len(frame_arr)], axis=2)
+
     def write_action(name: str, lo: int, hi: int, first_frame: int):
         action = bpy.data.actions.new(name)
         action.use_fake_user = True
         rig.animation_data.action = action
         frame_arr = np.arange(hi - lo, dtype=float) + first_frame
-        total = 0
-        worst = 0.0
+        channels = {}
+        kept = {}
         for bi, pb in keyed:
-            channels = [("rotation_quaternion", rot[lo:hi, bi], 2 * math.degrees(1))]
+            channels[bi] = [
+                ("rotation_quaternion", rot[lo:hi, bi], 2 * math.degrees(1))
+            ]
             if np.ptp(loc[:, bi], axis=0).max() > 1e-5:
-                channels.append(("location", loc[lo:hi, bi], 100.0))
-            x = np.concatenate([c[1] for c in channels], axis=1)
-            scale = np.concatenate([np.full(c[1].shape[1], c[2]) for c in channels])
-            kept = reduce_keys(x, scale, key_tolerance)
-            for _ in range(MAX_REFINE_PASSES):
-                curves = list(write_keys(action, pb, channels, kept, frame_arr))
-                if key_tolerance <= 0:
-                    break
-                err = np.zeros(len(frame_arr))
-                for (fc, target), sc in zip(curves, scale):
-                    err = np.maximum(
-                        err,
-                        np.abs(np.array([fc.evaluate(f) for f in frame_arr]) - target)
-                        * sc,
-                    )
-                extra = [
-                    int(seg_lo + err[seg_lo:seg_hi].argmax())
-                    for seg_lo, seg_hi in zip(kept[:-1], kept[1:])
-                    if err[seg_lo:seg_hi].max() > key_tolerance
-                ]
-                if not extra:
-                    break
-                kept = np.union1d(kept, extra)
-            else:
-                list(write_keys(action, pb, channels, kept, frame_arr))
-            worst = max(worst, float(err.max()) if key_tolerance > 0 else 0.0)
-            total += len(kept)
+                channels[bi].append(("location", loc[lo:hi, bi], 100.0))
+            x = np.concatenate([c[1] for c in channels[bi]], axis=1)
+            scale = np.concatenate([np.full(c[1].shape[1], c[2]) for c in channels[bi]])
+            kept[bi] = reduce_keys(x, scale, key_tolerance)
+        for bi, pb in keyed:
+            list(write_keys(action, pb, channels[bi], np.arange(hi - lo), frame_arr))
+        floor = evaluate(frame_arr, lo)
+        changed = set(kept)
+        worst = 0.0
+        # Per-curve thinning lets pelvis/thigh errors add up at the feet, so key
+        # wherever a limb end drifts from where the fully keyed rig puts it.
+        for _ in range(MAX_WORLD_PASSES):
+            for bi in changed:
+                list(write_keys(action, bones[bi], channels[bi], kept[bi], frame_arr))
+            if key_tolerance <= 0:
+                break
+            err = evaluate(frame_arr, lo) - floor
+            worst = float(err[:, ends].max())
+            add = {}
+            for bi in ends:
+                over = err[:, bi] > key_tolerance
+                if not over.any():
+                    continue
+                edges = np.flatnonzero(np.diff(np.r_[0, over.astype(int), 0]))
+                for s0, s1 in zip(edges[::2], edges[1::2]):
+                    f = s0 + int(err[s0:s1, bi].argmax())
+                    for c in chains[bi]:
+                        if c in keyed_ids:
+                            add.setdefault(c, set()).add(f)
+            if not add:
+                break
+            changed = set()
+            for c, fs in add.items():
+                new = np.union1d(kept[c], sorted(fs))
+                if len(new) > len(kept[c]):
+                    kept[c] = new
+                    changed.add(c)
+            if not changed:
+                break
+        else:
+            for bi in changed:
+                list(write_keys(action, bones[bi], channels[bi], kept[bi], frame_arr))
+            worst = float((evaluate(frame_arr, lo) - floor)[:, ends].max())
+        total = sum(len(k) for k in kept.values())
         print(
             f"bake_rig_action: {name}: {hi - lo} frames, {len(keyed)} keyed bones -> "
-            f"{total / max(1, len(keyed)):.0f} keys per bone avg, max error {worst:.2f}"
+            f"{total / max(1, len(keyed)):.0f} keys per bone avg, max world error {worst:.1f} mm"
         )
         return action
 
@@ -175,9 +218,42 @@ def bake_rig_action(
     else:
         write_action(rig.name, 0, len(frames), frames[0])
     scene.frame_set(frames[0])
+    drop_bones(rig, {pb.name for _, pb in keyed})
     print(
-        f"bake_rig_action: {rig.name}, {len(bones)} bones, smoothing {smoothing_hz} Hz, tolerance {key_tolerance}, fingers {fingers}"
+        f"bake_rig_action: {rig.name}, {len(rig.data.bones)} bones, smoothing {smoothing_hz} Hz, tolerance {key_tolerance}, fingers {fingers}"
     )
+
+
+def drop_bones(rig, keep: set[str]) -> None:
+    import bpy
+
+    survivor = {}
+    for b in rig.data.bones:
+        if b.name not in keep:
+            survivor[b.name] = next(
+                (p.name for p in b.parent_recursive if p.name in keep), None
+            )
+    for mesh in [o for o in bpy.data.objects if o.type == "MESH"]:
+        if not any(m.type == "ARMATURE" and m.object == rig for m in mesh.modifiers):
+            continue
+        groups = mesh.vertex_groups
+        for name, target in survivor.items():
+            vg = groups.get(name)
+            if vg is None:
+                continue
+            if target is not None:
+                tg = groups.get(target) or groups.new(name=target)
+                for v in mesh.data.vertices:
+                    for g in v.groups:
+                        if g.group == vg.index and g.weight > 0:
+                            tg.add([v.index], g.weight, "ADD")
+            groups.remove(vg)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name in survivor:
+        rig.data.edit_bones.remove(rig.data.edit_bones[name])
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print(f"bake_rig_action: removed unkeyed bones {sorted(survivor)}")
 
 
 if __name__ == "__main__":

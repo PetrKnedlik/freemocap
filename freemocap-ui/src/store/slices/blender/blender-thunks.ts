@@ -66,8 +66,6 @@ export const exportRecordingToBlender = createAsyncThunk<
                 body: JSON.stringify({
                     recordingFolderPath,
                     blenderExePath,
-                    autoOpenBlendFile: blender.autoOpenBlendFile,
-                    blenderExportConfig: state.mocap.config.blender_export,
                 }),
             });
 

@@ -30,17 +30,6 @@ persistenceListenerMiddleware.startListening({
     },
 });
 
-// ─── recording.config ─────────────────────────────────────────────────────────
-persistenceListenerMiddleware.startListening({
-    predicate: (_, curr, prev) =>
-        (curr as RootState).recording.config !== (prev as RootState).recording.config,
-    effect: async (_, api) => {
-        api.cancelActiveListeners();
-        await api.delay(DEBOUNCE_MS);
-        saveToStorage('recording.config', (api.getState() as RootState).recording.config);
-    },
-});
-
 // ─── recording.directory ──────────────────────────────────────────────────────
 persistenceListenerMiddleware.startListening({
     predicate: (_, curr, prev) =>
@@ -49,59 +38,5 @@ persistenceListenerMiddleware.startListening({
         api.cancelActiveListeners();
         await api.delay(DEBOUNCE_MS);
         saveToStorage('recording.directory', (api.getState() as RootState).recording.recordingDirectory);
-    },
-});
-
-// ─── calibration.config ───────────────────────────────────────────────────────
-persistenceListenerMiddleware.startListening({
-    predicate: (_, curr, prev) =>
-        (curr as RootState).calibration.config !== (prev as RootState).calibration.config,
-    effect: async (_, api) => {
-        api.cancelActiveListeners();
-        await api.delay(DEBOUNCE_MS);
-        saveToStorage('calibration.config', (api.getState() as RootState).calibration.config);
-    },
-});
-
-// ─── mocap.config ─────────────────────────────────────────────────────────────
-persistenceListenerMiddleware.startListening({
-    predicate: (_, curr, prev) =>
-        (curr as RootState).mocap.config !== (prev as RootState).mocap.config,
-    effect: async (_, api) => {
-        api.cancelActiveListeners();
-        await api.delay(DEBOUNCE_MS);
-        saveToStorage('mocap.config', (api.getState() as RootState).mocap.config);
-    },
-});
-
-// ─── cameras.filterVirtualCameras ─────────────────────────────────────────────
-persistenceListenerMiddleware.startListening({
-    predicate: (_, curr, prev) =>
-        (curr as RootState).cameras.filterVirtualCameras !== (prev as RootState).cameras.filterVirtualCameras,
-    effect: async (_, api) => {
-        api.cancelActiveListeners();
-        await api.delay(DEBOUNCE_MS);
-        saveToStorage('cameras.filterVirtualCameras', (api.getState() as RootState).cameras.filterVirtualCameras);
-    },
-});
-
-// ─── blender.settings ─────────────────────────────────────────────────────────
-persistenceListenerMiddleware.startListening({
-    predicate: (_, curr, prev) => {
-        const c = (curr as RootState).blender;
-        const p = (prev as RootState).blender;
-        return c.blenderExePath !== p.blenderExePath
-            || c.exportToBlenderEnabled !== p.exportToBlenderEnabled
-            || c.autoOpenBlendFile !== p.autoOpenBlendFile;
-    },
-    effect: async (_, api) => {
-        api.cancelActiveListeners();
-        await api.delay(DEBOUNCE_MS);
-        const s = api.getState() as RootState;
-        saveToStorage('blender.settings', {
-            blenderExePath: s.blender.blenderExePath,
-            exportToBlenderEnabled: s.blender.exportToBlenderEnabled,
-            autoOpenBlendFile: s.blender.autoOpenBlendFile,
-        });
     },
 });

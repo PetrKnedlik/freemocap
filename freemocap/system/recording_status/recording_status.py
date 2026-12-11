@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from freemocap.system.default_paths import (
     ANNOTATED_VIDEOS_FOLDER_NAME,
     SYNCHRONIZED_VIDEOS_FOLDER_NAME,
+    get_blend_export_path,
 )
 
 OUTPUT_DATA_FOLDER_NAME = "output_data"
@@ -37,8 +38,8 @@ def _blender_input_files_for(detector: str) -> list[str]:
 # meant an rtmpose recording always failed the pre-flight check with "missing
 # mediapipe_*.npy" and could never be exported to Blender at all.
 BLENDER_INPUT_FILES_BY_DETECTOR: dict[str, list[str]] = {
-    "rtmpose": _blender_input_files_for("rtmpose"),
     "mediapipe": _blender_input_files_for("mediapipe"),
+    "rtmpose": _blender_input_files_for("rtmpose"),
 }
 
 # Kept for backwards compatibility with callers that import this name directly.
@@ -138,6 +139,9 @@ def raise_if_not_blender_ready(
 
 
 def _find_blend_file(recording_folder: str | Path) -> Path | None:
+    exported = get_blend_export_path(recording_folder)
+    if exported.is_file():
+        return exported
     expected = recording_folder / f"{recording_folder.stem}.blend"
     if expected.is_file():
         return expected
