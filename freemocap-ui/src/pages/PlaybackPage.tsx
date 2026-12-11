@@ -77,6 +77,7 @@ const PlaybackPage: React.FC = () => {
     const controller = usePlaybackController({
         videos: videoEntries,
         recordingFps,
+        knownFrameCount: ctx?.totalFrames,
         frameTimestamps,
         initialFrame: ctx?.cachedCurrentFrame ?? 0,
         onFrameChange,

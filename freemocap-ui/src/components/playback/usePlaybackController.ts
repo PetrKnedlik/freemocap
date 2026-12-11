@@ -10,6 +10,7 @@ interface VideoEntry {
 interface UsePlaybackControllerArgs {
     videos: VideoEntry[];
     recordingFps?: number;
+    knownFrameCount?: number | null;
     frameTimestamps?: Record<string, number[]> | null;
     initialFrame?: number;
     onFrameChange?: (frame: number) => void;
@@ -44,6 +45,7 @@ function formatSeconds(frame: number, fps: number): string {
 export function usePlaybackController({
     videos,
     recordingFps,
+    knownFrameCount,
     frameTimestamps,
     initialFrame = 0,
     onFrameChange,
@@ -61,6 +63,8 @@ export function usePlaybackController({
     const rafRef = useRef<number | null>(null);
     const settingsRef = useRef<PlaybackSettings>({showOverlays: true, timestampFormat: 'seconds'});
     const frameTimestampsRef = useRef<Record<string, number[]> | null>(null);
+    const knownFrameCountRef = useRef(knownFrameCount ?? 0);
+    knownFrameCountRef.current = knownFrameCount ?? 0;
     const onFrameChangeRef = useRef(onFrameChange);
     onFrameChangeRef.current = onFrameChange;
     const didSeekInitialRef = useRef(false);
@@ -103,8 +107,8 @@ export function usePlaybackController({
     useEffect(() => { isLoopingRef.current = isLooping; }, [isLooping]);
     useEffect(() => { frameTimestampsRef.current = frameTimestamps ?? null; }, [frameTimestamps]);
     useEffect(() => {
-        if (recordingFps && recordingFps > 0) fpsRef.current = recordingFps;
-    }, [recordingFps]);
+        if (!knownFrameCount) fpsRef.current = recordingFps && recordingFps > 0 ? recordingFps : 30;
+    }, [recordingFps, knownFrameCount]);
 
     // Track the previous set of video IDs+URLs so we reset state whenever the
     // recording changes — even when the same cameras are used across recordings.
@@ -280,7 +284,9 @@ export function usePlaybackController({
         if (el.duration && el.duration !== Infinity) {
             const d = el.duration;
             setDuration((prev) => Math.max(prev, d));
-            const frames = Math.floor(d * fpsRef.current);
+            // Container fps differs from the real capture fps, so map video time to frames by the true frame count.
+            if (knownFrameCountRef.current > 0) fpsRef.current = knownFrameCountRef.current / d;
+            const frames = knownFrameCountRef.current > 0 ? knownFrameCountRef.current : Math.floor(d * fpsRef.current);
             if (totalFramesRef.current === 0 || frames < totalFramesRef.current) {
                 totalFramesRef.current = frames;
                 setTotalFrames(frames);

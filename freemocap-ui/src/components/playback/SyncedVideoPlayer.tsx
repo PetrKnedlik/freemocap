@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React, {useCallback, useMemo, useState} from 'react';
 import ReactGridLayout, {noCompactor} from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -76,6 +76,23 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({
     } = controller;
 
     const videoIds = useMemo(() => videos.map(v => v.videoId), [videos]);
+    const [portraitIds, setPortraitIds] = useState<Set<string>>(new Set());
+
+    const handleTileMetadata = useCallback((videoId: string, e: React.SyntheticEvent<HTMLVideoElement>) => {
+        const {videoWidth, videoHeight} = e.currentTarget;
+        handleLoadedMetadata(e);
+        setPortraitIds((prev) => {
+            if ((videoHeight > videoWidth) === prev.has(videoId)) return prev;
+            const next = new Set(prev);
+            if (videoHeight > videoWidth) next.add(videoId); else next.delete(videoId);
+            return next;
+        });
+    }, [handleLoadedMetadata]);
+
+    const rowGroups = useMemo(
+        () => [videoIds.filter((id) => portraitIds.has(id)), videoIds.filter((id) => !portraitIds.has(id))],
+        [videoIds, portraitIds],
+    );
 
     const {
         containerRef,
@@ -89,6 +106,7 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({
         manualColumns,
         resetKey,
         measureParent: true,
+        rowGroups,
     });
 
     if (videos.length === 0) {
@@ -163,7 +181,7 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({
                             setVideoRef={setVideoRef}
                             setFrameOverlayRef={setFrameOverlayRef}
                             setTimeOverlayRef={setTimeOverlayRef}
-                            handleLoadedMetadata={handleLoadedMetadata}
+                            handleLoadedMetadata={(e) => handleTileMetadata(video.videoId, e)}
                             handleVideoError={handleVideoError}
                         />
                     </div>

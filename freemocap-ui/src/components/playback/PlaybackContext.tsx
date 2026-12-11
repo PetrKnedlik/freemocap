@@ -21,6 +21,7 @@ export interface SourceInfo {
 interface PlaybackContextValue {
     loadedVideos: LoadedVideo[];
     recordingFps: number | undefined;
+    totalFrames: number | null;
     frameTimestamps: Record<string, number[]> | null;
     cachedCurrentFrame: number;
     availableSources: Record<string, SourceInfo> | null;
@@ -135,6 +136,7 @@ export const PlaybackProvider: React.FC<{ children: React.ReactNode }> = ({child
         <PlaybackContext.Provider value={{
             loadedVideos,
             recordingFps,
+            totalFrames: bundle?.recordingId === loadedRecordingName ? bundle.totalFrames : null,
             frameTimestamps,
             cachedCurrentFrame: currentFrameRef.current,
             availableSources,
