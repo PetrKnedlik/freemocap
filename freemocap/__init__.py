@@ -20,10 +20,15 @@ import time
 tik = time.perf_counter()
 from skellylogs import configure_logging, LogLevels
 
-from freemocap.system.default_paths import get_default_freemocap_base_folder_path, get_log_file_path
+from freemocap.system.default_paths import (
+    get_default_freemocap_base_folder_path,
+    get_log_file_path,
+)
 import skellyforge.system.default_paths as _skellyforge_paths
 
-_skellyforge_paths.get_default_skellyforge_base_folder_path = get_default_freemocap_base_folder_path
+_skellyforge_paths.get_default_skellyforge_base_folder_path = (
+    get_default_freemocap_base_folder_path
+)
 
 
 def _drop_home_skellyforge_log() -> None:
@@ -34,10 +39,14 @@ def _drop_home_skellyforge_log() -> None:
     home_folder = Path.home() / _skellyforge_paths.DEFAULT_SKELLYFORGE_BASE_FOLDER_NAME
     root = logging.getLogger()
     for handler in list(root.handlers):
-        if isinstance(handler, logging.FileHandler) and Path(handler.baseFilename).is_relative_to(home_folder):
+        if isinstance(handler, logging.FileHandler) and Path(
+            handler.baseFilename
+        ).is_relative_to(home_folder):
             root.removeHandler(handler)
             handler.close()
-    if home_folder.is_dir() and not any(p.is_file() and p.stat().st_size > 0 for p in home_folder.rglob("*")):
+    if home_folder.is_dir() and not any(
+        p.is_file() and p.stat().st_size > 0 for p in home_folder.rglob("*")
+    ):
         shutil.rmtree(home_folder, ignore_errors=True)
 
 

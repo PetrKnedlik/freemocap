@@ -26,8 +26,8 @@ IntArray = np.ndarray
 
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel  # noqa: TC001
 from skellytracker.core.detectors.keypoint_detectors.charuco import (
-    CharucoBoardDefinition,
-)  # noqa: TC002
+    CharucoBoardDefinition,  # noqa: TC002
+)
 
 
 @dataclass(frozen=True)

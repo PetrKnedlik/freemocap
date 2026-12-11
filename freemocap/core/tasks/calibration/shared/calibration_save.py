@@ -17,7 +17,9 @@ from freemocap.core.tasks.calibration.shared.calibration_paths import (
     get_calibrations_folder_path,
     get_last_successful_calibration_toml_path,
 )
-from freemocap.core.tasks.calibration.shared.calibration_snapshot import promote_snapshot
+from freemocap.core.tasks.calibration.shared.calibration_snapshot import (
+    promote_snapshot,
+)
 
 logger = logging.getLogger(__name__)
 

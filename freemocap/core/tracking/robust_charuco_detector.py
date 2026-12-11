@@ -2,10 +2,16 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-from skellytracker.core.detectors.detector_base_classes import KEYPOINT_DETECTOR_REGISTRY
-from skellytracker.core.detectors.keypoint_detectors.charuco.charuco_detector import CharucoDetector
-from skellytracker.core.detectors.keypoint_detectors.charuco.charuco_detector_config import CharucoDetectorConfig
-from skellytracker.core.sessions.session import Session
+from skellytracker.core.detectors.detector_base_classes import (
+    KEYPOINT_DETECTOR_REGISTRY,
+)
+from skellytracker.core.detectors.keypoint_detectors.charuco.charuco_detector import (
+    CharucoDetector,
+)
+from skellytracker.core.detectors.keypoint_detectors.charuco.charuco_detector_config import (
+    CharucoDetectorConfig,  # noqa: TC002
+)
+from skellytracker.core.sessions.session import Session  # noqa: TC002
 
 MIN_CORNERS = 7
 DARKEN_GAMMAS = (3.0, 2.0)
@@ -32,7 +38,10 @@ def _n_corners(result: tuple) -> int:
 class DarkeningRetryDetector:
     def __init__(self, detector: cv2.aruco.CharucoDetector):
         self.detector = detector
-        self.luts = [np.array([255 * (i / 255) ** g for i in range(256)], np.uint8) for g in DARKEN_GAMMAS]
+        self.luts = [
+            np.array([255 * (i / 255) ** g for i in range(256)], np.uint8)
+            for g in DARKEN_GAMMAS
+        ]
 
     def detectBoard(self, grey: np.ndarray) -> tuple:
         best = self.detector.detectBoard(grey)
@@ -47,9 +56,13 @@ class DarkeningRetryDetector:
 
 class RobustCharucoDetector(CharucoDetector):
     @classmethod
-    def create(cls, config: CharucoDetectorConfig, session: Session) -> RobustCharucoDetector:
+    def create(
+        cls, config: CharucoDetectorConfig, session: Session
+    ) -> RobustCharucoDetector:
         detector = super().create(config, session)
-        detector._cv2_detector = DarkeningRetryDetector(tuned_cv2_detector(detector._board))
+        detector._cv2_detector = DarkeningRetryDetector(
+            tuned_cv2_detector(detector._board)
+        )
         return detector
 
 
