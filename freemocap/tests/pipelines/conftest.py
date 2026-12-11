@@ -12,6 +12,7 @@ skellytracker's conftest.py — see ``_get_or_download_test_recording``). Any
 failure there just records an error string; tests that need the recording skip
 with that message rather than the whole session failing to collect.
 """
+
 import logging
 import multiprocessing
 import time
@@ -23,13 +24,17 @@ import requests
 from skellycam.core.ipc.process_management.managed_worker import WorkerMode
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 
 from freemocap.core.kinematics.segment_lengths import (
     SegmentLengthReport,
     build_segment_length_report,
 )
-from freemocap.core.pipeline.posthoc.posthoc_pipeline_manager import PosthocPipelineManager
+from freemocap.core.pipeline.posthoc.posthoc_pipeline_manager import (
+    PosthocPipelineManager,
+)
 from freemocap.core.tasks.calibration.calibration_task_config import (
     PosthocCalibrationPipelineConfig,
 )
@@ -51,6 +56,7 @@ _VIDEO_CACHE_DIR = Path.home() / ".cache" / "freemocap" / "test_data"
 
 class _SessionInfo:
     """Populated once in pytest_sessionstart; read by the test_recording_path fixture."""
+
     test_recording_path: Path | None = None
     test_recording_error: str | None = None
 
@@ -64,7 +70,8 @@ def _find_recording_root(search_root: Path) -> Path | None:
     """Recursively find a synchronized_videos/ dir with .mp4s; return its parent
     (the recording root), regardless of how the zip's top-level folder is named."""
     candidates = [
-        c for c in search_root.rglob("synchronized_videos")
+        c
+        for c in search_root.rglob("synchronized_videos")
         if c.is_dir() and list(c.glob("*.mp4"))
     ]
     return candidates[0].parent if candidates else None
@@ -87,7 +94,12 @@ def _get_or_download_test_recording() -> Path | None:
 
     for attempt in range(_MAX_RETRIES):
         try:
-            r = requests.get(_TEST_RECORDING_URL, timeout=(10, 300), allow_redirects=True, stream=True)
+            r = requests.get(
+                _TEST_RECORDING_URL,
+                timeout=(10, 300),
+                allow_redirects=True,
+                stream=True,
+            )
             r.raise_for_status()
             with open(zip_path, "wb") as f:
                 for chunk in r.iter_content(chunk_size=1 << 20):
@@ -162,7 +174,10 @@ def _resolve_test_recording_once() -> None:
     session regardless of hook-loading order, so resolving lazily here is
     both correct and sufficient — no per-test cost either way.
     """
-    if _SessionInfo.test_recording_path is not None or _SessionInfo.test_recording_error is not None:
+    if (
+        _SessionInfo.test_recording_path is not None
+        or _SessionInfo.test_recording_error is not None
+    ):
         return
     result = _get_or_download_test_recording()
     if result is None:
@@ -274,7 +289,9 @@ def global_kill_flag():
 @pytest.fixture(scope="session")
 def thread_worker_registry(global_kill_flag) -> WorkerRegistry:
     logger.info("Creating WorkerRegistry (THREAD mode, no heartbeat)")
-    registry = WorkerRegistry(global_kill_flag=global_kill_flag, worker_mode=WorkerMode.THREAD)
+    registry = WorkerRegistry(
+        global_kill_flag=global_kill_flag, worker_mode=WorkerMode.THREAD
+    )
     logger.info("WorkerRegistry created")
     return registry
 
@@ -307,7 +324,9 @@ def calibration_toml_path(
     t0 = time.perf_counter()
     pipeline = posthoc_manager.create_calibration_pipeline(
         recording_info=recording_info,
-        calibration_config=PosthocCalibrationPipelineConfig(charuco_board=charuco_board_7x5),
+        calibration_config=PosthocCalibrationPipelineConfig(
+            charuco_board=charuco_board_7x5
+        ),
     )
     logger.info(f"Calibration pipeline created: id={pipeline.id}")
     wait_for_pipeline(pipeline)
@@ -339,7 +358,9 @@ def posthoc_mocap_output_dir(
         export_to_blender=False,
         auto_open_blend_file=False,
     )
-    logger.info("MocapConfig: calibration_toml_path=None (most-recent fallback)  export_to_blender=False")
+    logger.info(
+        "MocapConfig: calibration_toml_path=None (most-recent fallback)  export_to_blender=False"
+    )
     pipeline = posthoc_manager.create_mocap_pipeline(
         recording_info=recording_info,
         mocap_config=config,
@@ -351,13 +372,14 @@ def posthoc_mocap_output_dir(
 
     output_dir = test_recording_path / "output_data"
     if not output_dir.exists():
-        pytest.fail(f"Posthoc mocap completed but output_data not found at {output_dir}")
+        pytest.fail(
+            f"Posthoc mocap completed but output_data not found at {output_dir}"
+        )
 
     npy_files = sorted(output_dir.glob("*.npy"))
     csv_files = sorted(output_dir.glob("*.csv"))
     logger.info(
-        f"output_data: {output_dir}  |  "
-        f"{len(npy_files)} .npy  |  {len(csv_files)} .csv"
+        f"output_data: {output_dir}  |  {len(npy_files)} .npy  |  {len(csv_files)} .csv"
     )
     for f in npy_files + csv_files:
         logger.info(f"  {f.name}  ({f.stat().st_size / 1024:.1f} KB)")

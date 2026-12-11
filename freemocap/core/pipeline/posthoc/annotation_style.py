@@ -2,6 +2,7 @@
 browser overlay's region-based coloring (see freemocap-ui's
 skeleton-overlay-renderer.ts: classifySide/classifyHand/classifyFace/styleFor).
 """
+
 from __future__ import annotations
 
 from skellytracker.core.annotation.keypoint_annotator import (
@@ -10,15 +11,15 @@ from skellytracker.core.annotation.keypoint_annotator import (
 )
 
 # BGR (cv2 convention) equivalents of the realtime renderer's hex colors.
-_CENTER_COLOR = (0, 170, 0)       # #00AA00
-_RIGHT_COLOR = (68, 68, 255)      # #FF4444
-_LEFT_COLOR = (255, 136, 68)      # #4488FF
+_CENTER_COLOR = (0, 170, 0)  # #00AA00
+_RIGHT_COLOR = (68, 68, 255)  # #FF4444
+_LEFT_COLOR = (255, 136, 68)  # #4488FF
 _RIGHT_HAND_COLOR = (0, 100, 255)  # #FF6400
 _LEFT_HAND_COLOR = (255, 170, 0)  # #00AAFF
-_FACE_COLOR = (0, 215, 255)       # #FFD700
+_FACE_COLOR = (0, 215, 255)  # #FFD700
 
-_BOX_COLOR_DETECTED = (0, 255, 0)   # #00FF00
-_BOX_COLOR_REUSED = (0, 140, 255)   # #FF8C00
+_BOX_COLOR_DETECTED = (0, 255, 0)  # #00FF00
+_BOX_COLOR_REUSED = (0, 140, 255)  # #FF8C00
 
 
 def _classify_hand(name: str) -> str | None:

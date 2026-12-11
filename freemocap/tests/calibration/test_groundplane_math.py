@@ -1,8 +1,11 @@
 """Unit and end-to-end tests for the robust charuco ground-plane estimator."""
+
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 
 from freemocap.core.tasks.calibration.shared.groundplane_math import (
     CharucoGeometryError,
@@ -57,9 +60,9 @@ def test_fit_board_pose_kabsch_raises_on_too_few_corners():
 
 
 def test_fit_board_pose_kabsch_raises_on_collinear_corners():
-    board_points = np.array(
-        [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]], dtype=np.float64
-    ) * 58.0
+    board_points = (
+        np.array([[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]], dtype=np.float64) * 58.0
+    )
     measured = board_points + np.array([10.0, 20.0, 30.0])
     with pytest.raises(CharucoGeometryError):
         fit_board_pose_kabsch(board_points, measured)
@@ -94,8 +97,8 @@ def test_aggregate_median_corners_ignores_blinky_gaps():
     true_pos = rng.normal(0.0, 100.0, (n_corners, 3))
     data = np.tile(true_pos[None, :, :], (n_frames, 1, 1)).astype(np.float64)
     data += rng.normal(0.0, 0.5, data.shape)
-    data[::2, 3, :] = np.nan          # corner 3 blinks every other frame
-    data[1:4, 5, :] = np.nan          # corner 5 missing for a few frames
+    data[::2, 3, :] = np.nan  # corner 3 blinks every other frame
+    data[1:4, 5, :] = np.nan  # corner 5 missing for a few frames
 
     valid_ids, median_points = aggregate_median_corners(data, (0, n_frames))
 
@@ -108,7 +111,7 @@ def test_aggregate_median_corners_excludes_undersampled_corner():
     data = np.zeros((n_frames, n_corners, 3), dtype=np.float64)
     data[:] = np.arange(n_corners)[None, :, None]
     data[:, 7, :] = np.nan
-    data[5:7, 7, :] = 7.0             # corner 7 seen in only 2 frames
+    data[5:7, 7, :] = 7.0  # corner 7 seen in only 2 frames
 
     valid_ids, _ = aggregate_median_corners(
         data, (0, n_frames), min_observations_per_corner=3
@@ -165,19 +168,21 @@ def test_estimate_board_groundplane_end_to_end_recovers_pose():
     board_points = board.corner_positions_board_frame
     n_corners = board.n_corners
 
-    rotation_true = Rotation.from_euler("xyz", [3.0, 4.0, 15.0], degrees=True).as_matrix()
+    rotation_true = Rotation.from_euler(
+        "xyz", [3.0, 4.0, 15.0], degrees=True
+    ).as_matrix()
     origin_true = np.array([200.0, 100.0, 5.0], dtype=np.float64)
     still_world = (rotation_true @ board_points.T).T + origin_true
 
     rng = np.random.default_rng(7)
     n_still = 40
     still = np.tile(still_world[None, :, :], (n_still, 1, 1)).astype(np.float64)
-    still += rng.normal(0.0, 0.5, still.shape)            # triangulation noise
-    dropout = rng.random((n_still, n_corners)) < 0.2      # 20% blinky dropout
+    still += rng.normal(0.0, 0.5, still.shape)  # triangulation noise
+    dropout = rng.random((n_still, n_corners)) < 0.2  # 20% blinky dropout
     still[dropout] = np.nan
 
     moving = np.tile(still_world[None, :, :], (12, 1, 1)).astype(np.float64)
-    moving += np.arange(12)[:, None, None] * 6.0          # board carried into place
+    moving += np.arange(12)[:, None, None] * 6.0  # board carried into place
     charuco_3d = np.concatenate([moving, still], axis=0)
 
     camera_centers = np.array(

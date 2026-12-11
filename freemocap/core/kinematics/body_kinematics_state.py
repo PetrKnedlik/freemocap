@@ -4,6 +4,7 @@ Phase 1 carries the point-mass inertia ellipsoid (as a basis + semi-axes; a
 quaternion form arrives with the ontology port in Phase 3) and the ground
 references. H_G / omega are added in Phase 2.
 """
+
 from __future__ import annotations
 
 import msgspec
@@ -16,7 +17,7 @@ class BodyKinematicsState(msgspec.Struct):
 
     # ground references
     center_of_pressure: Point3d | None = None  # estimated (no force plate)
-    xcom: Point3d | None = None                # = instantaneous capture point
+    xcom: Point3d | None = None  # = instantaneous capture point
     cmp: Point3d | None = None
 
     # reaction-mass ellipsoid (point-mass, Phase 1)

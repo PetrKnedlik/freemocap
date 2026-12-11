@@ -10,15 +10,28 @@ from pathlib import Path
 
 from skellyforge.post_processing.filters.apply_filter import filter_trajectory
 from skellyforge.post_processing.filters.filter_config import FilterConfig
-from skellyforge.post_processing.interpolation.apply_interpolation import interpolate_trajectory
-from skellyforge.post_processing.interpolation.interpolation_config import InterpolationConfig
+from skellyforge.post_processing.interpolation.apply_interpolation import (
+    interpolate_trajectory,
+)
+from skellyforge.post_processing.interpolation.interpolation_config import (
+    InterpolationConfig,
+)
 from skellyforge.skellymodels.managers.board import Board
-from skellyforge.skellymodels.models.tracking_model_info import CharucoBoard5x3ModelInfo, CharucoBoard7x5ModelInfo
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellyforge.skellymodels.models.tracking_model_info import (
+    CharucoBoard5x3ModelInfo,
+    CharucoBoard7x5ModelInfo,
+)
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 
 from freemocap.core.tasks.calibration.shared.calibration_result import CalibrationResult
-from freemocap.core.tasks.mocap.mocap_helpers.triangulate_trajectory_array import triangulate_dict
-from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
+from freemocap.core.tasks.mocap.mocap_helpers.triangulate_trajectory_array import (
+    triangulate_dict,
+)
+from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+    TriangulationConfig,
+)
 from freemocap.core.tracking.observation_buffer import ObservationBuffer
 from skellycam.core.types.type_overloads import CameraIdString
 
@@ -51,7 +64,9 @@ def charuco_model_from_observations(
         filter_config = FilterConfig()
 
     if triangulator is not None and calibration_toml_path is not None:
-        raise ValueError("Provide either triangulator or calibration_toml_path, not both.")
+        raise ValueError(
+            "Provide either triangulator or calibration_toml_path, not both."
+        )
     if triangulator is None and calibration_toml_path is None:
         raise ValueError("Must provide either triangulator or calibration_toml_path.")
     if calibration_toml_path is not None:
@@ -67,9 +82,15 @@ def charuco_model_from_observations(
     for camera_id, buf in observation_buffers.items():
         for obs in buf.observations:
             if "charuco" not in obs.stages:
-                raise TypeError(f"Buffer for camera ID {camera_id} contains non-charuco observations.")
-        data2d_fr_id_xyc = buf.to_stage_array("charuco", n_points=board_def.n_corners).copy()
-        logger.info(f"Processing camera ID: {camera_id} with 2D data shape: {data2d_fr_id_xyc.shape}")
+                raise TypeError(
+                    f"Buffer for camera ID {camera_id} contains non-charuco observations."
+                )
+        data2d_fr_id_xyc = buf.to_stage_array(
+            "charuco", n_points=board_def.n_corners
+        ).copy()
+        logger.info(
+            f"Processing camera ID: {camera_id} with 2D data shape: {data2d_fr_id_xyc.shape}"
+        )
         data2d_by_camera[camera_id] = data2d_fr_id_xyc[..., :2]
 
     raw_trajectory_3d: Trajectory3d = triangulate_dict(
@@ -95,7 +116,9 @@ def charuco_model_from_observations(
         model_info = CharucoBoard7x5ModelInfo()
         name = "charuco_board_7x5"
     else:
-        raise ValueError(f"Unsupported board definition: x: {board_def.squares_x}, y: {board_def.squares_y}")
+        raise ValueError(
+            f"Unsupported board definition: x: {board_def.squares_x}, y: {board_def.squares_y}"
+        )
 
     charuco_model = Board.from_tracked_points_numpy_array(
         name=name,

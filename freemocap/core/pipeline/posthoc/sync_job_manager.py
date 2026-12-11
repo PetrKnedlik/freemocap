@@ -10,6 +10,7 @@ process itself is reaped as soon as it exits (to free OS resources) while the
 SyncJob object (holding the drained progress/result) stays queryable until the
 caller explicitly calls `cleanup_job()` once it's done with the result.
 """
+
 import logging
 import multiprocessing
 import multiprocessing.synchronize
@@ -109,13 +110,15 @@ class SyncJobManager(PipelineManagerABC):
             job = self.jobs.pop(job_id, None)
             self._reaped.discard(job_id)
             if job is not None:
-                self.pending_stop_messages.append(SyncJobProgressMessage(
-                    pipeline_id=job.id,
-                    pipeline_type="sync",
-                    phase=str(SyncStage.FAILED),
-                    progress_fraction=0.0,
-                    detail="Stopped by user",
-                ))
+                self.pending_stop_messages.append(
+                    SyncJobProgressMessage(
+                        pipeline_id=job.id,
+                        pipeline_type="sync",
+                        phase=str(SyncStage.FAILED),
+                        progress_fraction=0.0,
+                        detail="Stopped by user",
+                    )
+                )
         if job is None:
             logger.warning(f"stop_job: sync job [{job_id}] not found")
             return False

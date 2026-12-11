@@ -8,6 +8,7 @@ minimal pieces of the posthoc pipeline machinery: BaseNode's worker lifecycle
 and a queue-based progress-reporting convention compatible with the same
 frontend progress panel.
 """
+
 import logging
 import multiprocessing
 import multiprocessing.queues
@@ -97,13 +98,15 @@ class SyncJob(BaseNode):
         from skelly_synchronize.core.pipeline.runner import run_pipeline
 
         def _emit(stage: SyncStage, detail: str, fraction: float) -> None:
-            progress_pub.put(SyncJobProgressMessage(
-                pipeline_id=job_id,
-                pipeline_type="sync",
-                phase=str(stage),
-                progress_fraction=fraction,
-                detail=detail,
-            ))
+            progress_pub.put(
+                SyncJobProgressMessage(
+                    pipeline_id=job_id,
+                    pipeline_type="sync",
+                    phase=str(stage),
+                    progress_fraction=fraction,
+                    detail=detail,
+                )
+            )
 
         def _progress_callback(video_name: str, fraction: float) -> None:
             _emit(SyncStage.TRIMMING, f"Trimming {video_name}", fraction)

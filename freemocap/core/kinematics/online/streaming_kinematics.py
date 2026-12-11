@@ -4,6 +4,7 @@ Holds a short CoM history so velocity (>=2 samples) and acceleration (>=3 sample
 can be finite-differenced online, mirroring the aggregator's existing prev_com
 pattern. Ellipsoid + CoP need no history and are always emitted.
 """
+
 from __future__ import annotations
 
 from collections import deque
@@ -96,7 +97,11 @@ class StreamingKinematics:
     def _acceleration(self) -> np.ndarray | None:
         if len(self._history) < 3:
             return None
-        (t0, p0), (t1, p1), (t2, p2) = self._history[-3], self._history[-2], self._history[-1]
+        (t0, p0), (t1, p1), (t2, p2) = (
+            self._history[-3],
+            self._history[-2],
+            self._history[-1],
+        )
         dt1, dt2 = t1 - t0, t2 - t1
         if dt1 <= 0.0 or dt2 <= 0.0:
             return None

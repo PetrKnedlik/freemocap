@@ -5,6 +5,7 @@ named objects with .name, .tracked_points, and .connections fields, loaded from
 the new skellytracker core YAML files. These replace imports from the old
 skellytracker.trackers.*.names_and_connections modules.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -17,7 +18,9 @@ from skellytracker.core.detectors.keypoint_detectors._schema_loader import (
     load_point_names,
 )
 
-_CORE_DETECTORS = Path(skellytracker.__file__).parent / "core" / "detectors" / "keypoint_detectors"
+_CORE_DETECTORS = (
+    Path(skellytracker.__file__).parent / "core" / "detectors" / "keypoint_detectors"
+)
 
 
 class TrackerDefinition(BaseModel):

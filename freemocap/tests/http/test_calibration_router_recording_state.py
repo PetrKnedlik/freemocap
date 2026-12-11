@@ -15,11 +15,15 @@ def mock_app():
     """Mock FreemocapApplication with a realtime pipeline that has pubsub."""
     app = MagicMock()
     app.start_recording_all = AsyncMock()
-    app.stop_recording_all = AsyncMock(return_value=RecordingInfo(
-        recording_directory="/tmp/test",
-        recording_name="test_recording",
-    ))
-    app.create_posthoc_calibration_pipeline = AsyncMock(return_value=MagicMock(id="pipe_123"))
+    app.stop_recording_all = AsyncMock(
+        return_value=RecordingInfo(
+            recording_directory="/tmp/test",
+            recording_name="test_recording",
+        )
+    )
+    app.create_posthoc_calibration_pipeline = AsyncMock(
+        return_value=MagicMock(id="pipe_123")
+    )
 
     # Mock realtime pipeline manager with one alive pipeline
     mock_pipeline = MagicMock()
@@ -36,6 +40,7 @@ def mock_app():
 @pytest.fixture
 def client(mock_app):
     from fastapi import FastAPI
+
     test_app = FastAPI()
     test_app.include_router(calibration_router)
 
@@ -53,18 +58,21 @@ def client(mock_app):
 class TestCalibrationRecordingStatePublishing:
     def test_start_publishes_recording_state(self, client, mock_app):
         """POST /calibration/recording/start publishes is_active=True."""
-        response = client.post("/calibration/recording/start", json={
-            "calibrationTaskConfig": {
-                "charucoBoard": {
-                    "squares_x": 7,
-                    "squares_y": 5,
-                    "square_length_mm": 54,
-                    "marker_length_ratio": 0.8,
-                    "aruco_dictionary_enum": 10,  # cv2.aruco.DICT_4X4_250
-                }
+        response = client.post(
+            "/calibration/recording/start",
+            json={
+                "calibrationTaskConfig": {
+                    "charucoBoard": {
+                        "squares_x": 7,
+                        "squares_y": 5,
+                        "square_length_mm": 54,
+                        "marker_length_ratio": 0.8,
+                        "aruco_dictionary_enum": 10,  # cv2.aruco.DICT_4X4_250
+                    }
+                },
+                "calibrationRecordingDirectory": "/tmp/test",
             },
-            "calibrationRecordingDirectory": "/tmp/test",
-        })
+        )
         assert response.status_code == 200
 
         # Verify publish was called on each alive pipeline
@@ -79,17 +87,20 @@ class TestCalibrationRecordingStatePublishing:
 
     def test_stop_publishes_recording_state(self, client, mock_app):
         """POST /calibration/recording/stop publishes is_active=False."""
-        response = client.post("/calibration/recording/stop", json={
-            "calibrationTaskConfig": {
-                "charucoBoard": {
-                    "squares_x": 7,
-                    "squares_y": 5,
-                    "square_length_mm": 54,
-                    "marker_length_ratio": 0.8,
-                    "aruco_dictionary_enum": 10,  # cv2.aruco.DICT_4X4_250
-                }
+        response = client.post(
+            "/calibration/recording/stop",
+            json={
+                "calibrationTaskConfig": {
+                    "charucoBoard": {
+                        "squares_x": 7,
+                        "squares_y": 5,
+                        "square_length_mm": 54,
+                        "marker_length_ratio": 0.8,
+                        "aruco_dictionary_enum": 10,  # cv2.aruco.DICT_4X4_250
+                    }
+                },
             },
-        })
+        )
         assert response.status_code == 200
 
         # Verify publish was called on each alive pipeline

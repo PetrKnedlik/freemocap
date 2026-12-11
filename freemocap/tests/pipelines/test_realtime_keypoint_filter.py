@@ -1,7 +1,10 @@
 """Unit tests for the realtime One Euro keypoint filter's prediction provenance."""
+
 import numpy as np
 
-from freemocap.core.pipeline.realtime.realtime_keypoint_filter import RealtimeKeypointFilter
+from freemocap.core.pipeline.realtime.realtime_keypoint_filter import (
+    RealtimeKeypointFilter,
+)
 
 
 def test_observed_points_are_not_predicted():

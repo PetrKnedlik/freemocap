@@ -4,11 +4,19 @@ import msgspec
 import numpy as np
 from freemocap.core.viz.image_overlay.skeleton_overlay_data import SkeletonOverlayData
 from skellycam.core.camera_group.camera_group import CameraGroup
-from skellycam.core.types.type_overloads import CameraIdString, CameraGroupIdString, MultiframeTimestampFloat
+from skellycam.core.types.type_overloads import (
+    CameraIdString,
+    CameraGroupIdString,
+    MultiframeTimestampFloat,
+)
 from skellyforge.data_models.trajectory_3d import Point3d
 
 from freemocap.core.kinematics.body_kinematics_state import BodyKinematicsState
-from freemocap.core.types.type_overloads import TrackedPointNameString, PipelineIdString, FrameNumberInt
+from freemocap.core.types.type_overloads import (
+    TrackedPointNameString,
+    PipelineIdString,
+    FrameNumberInt,
+)
 from freemocap.core.viz.image_overlay.charuco_overlay_data import CharucoOverlayData
 from freemocap.pubsub.pubsub_topics import AggregationNodeOutputMessage
 
@@ -38,8 +46,8 @@ class FrontendPayload(msgspec.Struct):
 
     @classmethod
     def from_aggregation_output(
-            cls,
-            aggregation_output: AggregationNodeOutputMessage,
+        cls,
+        aggregation_output: AggregationNodeOutputMessage,
     ) -> "FrontendPayload":
         """Create frontend payload from aggregation node output."""
         com = aggregation_output.center_of_mass_result
@@ -62,6 +70,7 @@ class FrontendPayload(msgspec.Struct):
             xcom=aggregation_output.xcom,
             body_kinematics=aggregation_output.body_kinematics,
         )
+
 
 @dataclass(slots=True, frozen=True)
 class FrontendImagePacket:

@@ -14,6 +14,7 @@ per-bone last-good direction is carried across frames, so a joint that drops
 out for a few frames is gap-filled along its last direction instead of
 collapsing onto its parent.
 """
+
 from __future__ import annotations
 
 import math
@@ -43,7 +44,9 @@ from skellytracker.core.detectors.keypoint_detectors.rtmpose.hand.rtmpose_hand_d
 )
 from skellytracker.core.io.tracker_mapping import TrackerMapping
 
-from freemocap.core.tasks.mocap.rigid_body.online_segment_lengths import RollingBoneLengths
+from freemocap.core.tasks.mocap.rigid_body.online_segment_lengths import (
+    RollingBoneLengths,
+)
 
 # Direction used for a bone that has never been observed (no carried direction).
 _FALLBACK_DIRECTION: np.ndarray = np.array([0.0, 1.0, 0.0])
@@ -148,7 +151,9 @@ class TreeRigidifier:
 # ===========================================================================
 
 
-def _build_hand_mapping(yaml_path: Path, *, side: str) -> tuple[TrackerMapping, dict[str, str]]:
+def _build_hand_mapping(
+    yaml_path: Path, *, side: str
+) -> tuple[TrackerMapping, dict[str, str]]:
     """Build a hand tracker->canonical mapping + a canonical->tracker reverse map.
 
     Both RTMPose and MediaPipe compose hand landmarks with a uniform
@@ -158,11 +163,14 @@ def _build_hand_mapping(yaml_path: Path, *, side: str) -> tuple[TrackerMapping, 
     to tracker names so they key into the frontend's hand schema.
     """
     import yaml
+
     with open(yaml_path, "r", encoding="utf-8") as fh:
         raw = yaml.safe_load(fh)
     prefix = f"{side}_hand_"
     mapping = TrackerMapping(entries=raw, prefix=prefix)
-    reverse_map = {canonical: f"{prefix}{relative}" for canonical, relative in raw.items()}
+    reverse_map = {
+        canonical: f"{prefix}{relative}" for canonical, relative in raw.items()
+    }
     return mapping, reverse_map
 
 
@@ -274,15 +282,21 @@ class RealtimeSkeletonRigidifier:
             Rolling-window duration (s) over which each bone's median length is
             taken.
         """
-        body_anatomy = AnatomicalStructure.from_model_info(CanonicalBodyModelInfo(), "body")
-        hand_anatomy = AnatomicalStructure.from_model_info(CanonicalHandModelInfo(), "hand")
+        body_anatomy = AnatomicalStructure.from_model_info(
+            CanonicalBodyModelInfo(), "body"
+        )
+        hand_anatomy = AnatomicalStructure.from_model_info(
+            CanonicalHandModelInfo(), "hand"
+        )
 
         if body_anatomy.joint_hierarchy is None:
             raise ValueError("Canonical body model has no joint_hierarchy")
         if hand_anatomy.joint_hierarchy is None:
             raise ValueError("Canonical hand model has no joint_hierarchy")
 
-        body_mapping = TrackerMapping.from_yaml(_BODY_MAPPING_YAML_BY_DETECTOR[detector_type])
+        body_mapping = TrackerMapping.from_yaml(
+            _BODY_MAPPING_YAML_BY_DETECTOR[detector_type]
+        )
         hand_yaml = _HAND_MAPPING_YAML_BY_DETECTOR[detector_type]
         hand_mapping_r, name_to_tracker_r = _build_hand_mapping(hand_yaml, side="right")
         hand_mapping_l, name_to_tracker_l = _build_hand_mapping(hand_yaml, side="left")
@@ -355,8 +369,12 @@ class RealtimeSkeletonRigidifier:
         self._lhand_lengths.update(measured_lhand, t=t)
 
         body_out = self._body_tree.rigidify(canonical_body, self._body_lengths.lengths)
-        rhand_out = self._hand_tree_r.rigidify(canonical_rhand, self._rhand_lengths.lengths)
-        lhand_out = self._hand_tree_l.rigidify(canonical_lhand, self._lhand_lengths.lengths)
+        rhand_out = self._hand_tree_r.rigidify(
+            canonical_rhand, self._rhand_lengths.lengths
+        )
+        lhand_out = self._hand_tree_l.rigidify(
+            canonical_lhand, self._lhand_lengths.lengths
+        )
 
         rhand_tracker = {
             self._hand_name_to_tracker_r[name]: pos

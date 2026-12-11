@@ -7,13 +7,17 @@ landmark names are identical COCO names across mediapipe (posthoc) and RTMPose
 (realtime) and the canonical model — so no tracker→canonical remap is needed;
 each adapter just collects ``{landmark_name: (n_frames, 3)}``.
 """
+
 from __future__ import annotations
 
 from pathlib import Path  # noqa: TC003
 
 import numpy as np
 
-from freemocap.core.kinematics.segment_lengths import find_body_csv, load_body_positions_from_csv
+from freemocap.core.kinematics.segment_lengths import (
+    find_body_csv,
+    load_body_positions_from_csv,
+)
 
 
 def load_posthoc_body_positions(output_dir: Path) -> dict[str, np.ndarray]:

@@ -8,6 +8,7 @@ them for cancellation/shutdown purposes.
 
 Dead pipelines are cleaned up lazily whenever the manager is accessed.
 """
+
 import functools
 import logging
 import multiprocessing
@@ -21,12 +22,21 @@ from skellycam.core.recorders.videos.recording_info import RecordingInfo
 from freemocap.core.pipeline.abcs.pipeline_manager_abc import PipelineManagerABC
 from freemocap.core.pipeline.posthoc.pipeline_phases import PosthocPipelineType
 from freemocap.core.pipeline.posthoc.posthoc_pipeline import PosthocPipeline
-from freemocap.core.tasks.calibration.calibration_task_config import PosthocCalibrationPipelineConfig
-from freemocap.core.tasks.calibration.posthoc_calibration_task import run_posthoc_calibration_task
+from freemocap.core.tasks.calibration.calibration_task_config import (
+    PosthocCalibrationPipelineConfig,
+)
+from freemocap.core.tasks.calibration.posthoc_calibration_task import (
+    run_posthoc_calibration_task,
+)
 from freemocap.core.tasks.mocap.mocap_task_config import PosthocMocapPipelineConfig
-from freemocap.core.tasks.mocap.posthoc_mocap_task import run_posthoc_mocap_aggregator_task
+from freemocap.core.tasks.mocap.posthoc_mocap_task import (
+    run_posthoc_mocap_aggregator_task,
+)
 from freemocap.core.types.type_overloads import PipelineIdString
-from freemocap.core.pipeline.posthoc.progress_messages import AggregatorNodeProgressMessage, PipelineProgressMessage
+from freemocap.core.pipeline.posthoc.progress_messages import (
+    AggregatorNodeProgressMessage,
+    PipelineProgressMessage,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +72,8 @@ class PosthocPipelineManager(PipelineManagerABC):
         not lost. Returns those final messages.
         """
         dead_ids: list[PipelineIdString] = [
-            pid for pid, pipeline in self.pipelines.items()
+            pid
+            for pid, pipeline in self.pipelines.items()
             if pipeline.started and not pipeline.alive
         ]
         final_messages: list[PipelineProgressMessage] = []
@@ -178,7 +189,9 @@ class PosthocPipelineManager(PipelineManagerABC):
     # Lifecycle
     # ------------------------------------------------------------------
 
-    def _stopped_by_user_message(self, pipeline: PosthocPipeline) -> AggregatorNodeProgressMessage:
+    def _stopped_by_user_message(
+        self, pipeline: PosthocPipeline
+    ) -> AggregatorNodeProgressMessage:
         return AggregatorNodeProgressMessage(
             pipeline_id=pipeline.id,
             pipeline_type=str(pipeline.pipeline_type),
@@ -194,7 +207,9 @@ class PosthocPipelineManager(PipelineManagerABC):
         with self.lock:
             pipeline = self.pipelines.pop(pipeline_id, None)
             if pipeline is not None:
-                self.pending_stop_messages.append(self._stopped_by_user_message(pipeline))
+                self.pending_stop_messages.append(
+                    self._stopped_by_user_message(pipeline)
+                )
         if pipeline is None:
             logger.warning(f"stop_pipeline: pipeline [{pipeline_id}] not found")
             return False

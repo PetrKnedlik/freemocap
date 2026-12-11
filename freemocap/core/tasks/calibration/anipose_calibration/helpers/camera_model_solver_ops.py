@@ -3,6 +3,7 @@
 These were previously methods on AniposeCamera/AniposeCameraGroup. Free
 functions here keep the shared CameraModel free of solver concerns.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -59,7 +60,9 @@ def apply_camera_params(camera: CameraModel, params: NDArray[np.float64]) -> Non
 
 def stack_rodrigues(cameras: list[CameraModel]) -> NDArray[np.float64]:
     """(num_cameras, 3) Rodrigues rotation vectors."""
-    return np.array([cam.extrinsics.rodrigues_vector for cam in cameras], dtype=np.float64)
+    return np.array(
+        [cam.extrinsics.rodrigues_vector for cam in cameras], dtype=np.float64
+    )
 
 
 def stack_translations(cameras: list[CameraModel]) -> NDArray[np.float64]:

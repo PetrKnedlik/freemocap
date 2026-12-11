@@ -9,6 +9,7 @@ is intentionally not ported: charuco detection is performed upstream by
 skellytracker, and the calibration solver only needs the geometry +
 solvePnP pose-estimation half.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -24,8 +25,9 @@ from numpy.typing import NDArray
 IntArray = np.ndarray
 
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel  # noqa: TC001
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition  # noqa: TC002
-
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)  # noqa: TC002
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,9 @@ def _build_state(
     objp[:, :2] = np.mgrid[0:cols, 0:rows].T.reshape(-1, 2)
     objp *= square_length_mm
     empty = np.full((n_corners, 1, 2), np.nan, dtype=np.float64)
-    return _BoardCv2State(object_points=objp, empty_detection=empty, n_corners=n_corners)
+    return _BoardCv2State(
+        object_points=objp, empty_detection=empty, n_corners=n_corners
+    )
 
 
 def _state(board: CharucoBoardDefinition) -> _BoardCv2State:

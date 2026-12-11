@@ -8,5 +8,7 @@ def setup_app_id_for_windows():
         # set up so you can change the taskbar icon - https://stackoverflow.com/a/74531530/14662833
         import ctypes
 
-        myappid = f"{freemocap.__package_name__}_{freemocap.__version__}"  # arbitrary string
+        myappid = (
+            f"{freemocap.__package_name__}_{freemocap.__version__}"  # arbitrary string
+        )
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)

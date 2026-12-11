@@ -3,6 +3,7 @@ CharucoRecorderNode: persists Charuco observations from realtime CameraNodes
 during calibration recording windows, so posthoc calibration can skip
 redundant OpenCV detection.
 """
+
 import logging
 import pickle
 from dataclasses import dataclass, field
@@ -11,7 +12,9 @@ from multiprocessing.sharedctypes import Synchronized
 
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.types.type_overloads import CameraIdString
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 from skellytracker.core.data_primitives.observation import Observation
 
 from freemocap.core.pipeline.abcs.pipeline_ipc import PipelineIPC
@@ -89,7 +92,9 @@ class CharucoRecorderNode(SourceNode):
     ) -> None:
         from queue import Empty
 
-        logger.info("CharucoRecorderNode started — waiting for calibration recording signal")
+        logger.info(
+            "CharucoRecorderNode started — waiting for calibration recording signal"
+        )
 
         # Observations keyed by their TRUE connection frame number
         # (CameraNodeOutputMessage.frame_number == frame_metadata.frame_number),
@@ -150,7 +155,9 @@ class CharucoRecorderNode(SourceNode):
                         ):
                             # Key by connection frame number, not arrival order,
                             # so dropped frames leave gaps instead of shifting indices.
-                            buffer[msg.camera_id][msg.frame_number] = msg.charuco_observation
+                            buffer[msg.camera_id][msg.frame_number] = (
+                                msg.charuco_observation
+                            )
                     except Empty:
                         break
                     except (OSError, EOFError):

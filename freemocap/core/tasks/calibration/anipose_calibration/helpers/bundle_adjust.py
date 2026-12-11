@@ -4,6 +4,7 @@ Free-function port of what was AniposeCameraGroup. The optimizer mutates
 the supplied cameras list in place: each iteration replaces extrinsics
 and overwrites intrinsics fields per `camera_model_solver_ops`.
 """
+
 from __future__ import annotations
 
 import logging
@@ -12,7 +13,10 @@ from typing import Any
 
 import cv2
 import numpy as np
-from freemocap.core.tasks.calibration.shared.transform_math import build_transformation_matrix, get_rtvec
+from freemocap.core.tasks.calibration.shared.transform_math import (
+    build_transformation_matrix,
+    get_rtvec,
+)
 from numpy.typing import NDArray  # noqa: TC002
 from scipy import optimize
 from scipy.sparse import dok_matrix
@@ -35,13 +39,17 @@ from freemocap.core.tasks.calibration.anipose_calibration.helpers.freemocap_anip
     remap_ids,
     resample_points,
     subset_extra,
-    transform_points, BoardObservations,
+    transform_points,
+    BoardObservations,
 )
 from freemocap.core.tasks.calibration.shared.camera_extrinsics import CameraExtrinsics
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel  # noqa: TC001
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition  # noqa: TC002
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)  # noqa: TC002
 
 logger = logging.getLogger(__name__)
+
 
 def camera_ids_from_camera_models(cameras: list[CameraModel]) -> list[CameraIdString]:
     return [CameraIdString(cam.id) for cam in cameras]
@@ -60,18 +68,21 @@ def _make_triangulator(cameras: list[CameraModel]):
     take seconds.
     """
     from freemocap.core.tasks.triangulation.triangulator import Triangulator
+
     return Triangulator(cameras=cameras)
 
 
 def triangulate(
-        cameras: list[CameraModel],
-        points: NDArray[np.float64],
-        undistort: bool = True,
-        use_outlier_rejection: bool = True,
-        kill_event: multiprocessing.synchronize.Event | None = None,
+    cameras: list[CameraModel],
+    points: NDArray[np.float64],
+    undistort: bool = True,
+    use_outlier_rejection: bool = True,
+    kill_event: multiprocessing.synchronize.Event | None = None,
 ) -> NDArray[np.float64] | None:
     """Triangulate a (num_cameras, N, 2) image-point array to (N, 3) world points."""
-    from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
+    from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+        TriangulationConfig,
+    )
 
     if points.shape[0] != len(cameras):
         raise ValueError(
@@ -100,10 +111,10 @@ def triangulate(
 
 
 def reprojection_error(
-        cameras: list[CameraModel],
-        points_3d: NDArray[np.float64],
-        points_2d: NDArray[np.float64],
-        mean: bool = False,
+    cameras: list[CameraModel],
+    points_3d: NDArray[np.float64],
+    points_2d: NDArray[np.float64],
+    mean: bool = False,
 ) -> NDArray[np.float64] | float:
     """Reprojection error between 3-D points and 2-D observations."""
     one_point = False
@@ -121,11 +132,13 @@ def reprojection_error(
     triangulator = _make_triangulator(cameras)
     if mean:
         errors = triangulator.mean_reprojection_error(
-            points_3d=points_3d, points_2d_pixel=points_2d,
+            points_3d=points_3d,
+            points_2d_pixel=points_2d,
         )
     else:
         errors = triangulator.signed_reprojection_error(
-            points_3d=points_3d, points_2d_pixel=points_2d,
+            points_3d=points_3d,
+            points_2d_pixel=points_2d,
         )
 
     if one_point:
@@ -134,9 +147,9 @@ def reprojection_error(
 
 
 def average_error(
-        cameras: list[CameraModel],
-        points_2d: NDArray[np.float64],
-        median: bool = False,
+    cameras: list[CameraModel],
+    points_2d: NDArray[np.float64],
+    median: bool = False,
 ) -> float:
     points_3d = triangulate(cameras, points_2d)
     errors = reprojection_error(cameras, points_3d, points_2d, mean=True)
@@ -149,17 +162,17 @@ def average_error(
 
 
 def iterative_bundle_adjustment(
-        cameras: list[CameraModel],
-        points_2d: NDArray[np.float64],
-        board_observations: BoardObservations,
-        num_iterations: int = 10,
-        damping_start: float = 15,
-        damping_end: float = 1,
-        max_nfev: int = 200,
-        ftol: float = 1e-4,
-        num_samples_per_iteration: int = 100,
-        num_samples_full: int = 1000,
-        error_threshold: float = 0.3,
+    cameras: list[CameraModel],
+    points_2d: NDArray[np.float64],
+    board_observations: BoardObservations,
+    num_iterations: int = 10,
+    damping_start: float = 15,
+    damping_end: float = 1,
+    max_nfev: int = 200,
+    ftol: float = 1e-4,
+    num_samples_per_iteration: int = 100,
+    num_samples_full: int = 1000,
+    error_threshold: float = 0.3,
 ) -> float:
     """Iterative bundle adjustment with a decaying outlier-rejection schedule.
 
@@ -181,7 +194,9 @@ def iterative_bundle_adjustment(
 
     logger.info(f"Reprojection error before bundle adjustment: {error:.4f} pixels ")
 
-    mus = np.exp(np.linspace(np.log(damping_start), np.log(damping_end), num=num_iterations))
+    mus = np.exp(
+        np.linspace(np.log(damping_start), np.log(damping_end), num=num_iterations)
+    )
 
     for iteration in range(num_iterations):
         points_2d, board_observations = resample_points(
@@ -203,7 +218,9 @@ def iterative_bundle_adjustment(
         good = errors_norm < mu
         board_observations_good = subset_extra(board_observations, good)
         points_2d_samp, board_observations_samp = resample_points(
-            points_2d[:, good], board_observations_good, num_samples=num_samples_per_iteration
+            points_2d[:, good],
+            board_observations_good,
+            num_samples=num_samples_per_iteration,
         )
 
         error = float(np.median(errors_norm))
@@ -212,7 +229,8 @@ def iterative_bundle_adjustment(
             break
 
         logger.info(
-            f"Iteration {iteration + 1}/{num_iterations}: error={error:.4f}, mu={mu:.2f}, inliers={np.sum(good)}/{len(good)}")
+            f"Iteration {iteration + 1}/{num_iterations}: error={error:.4f}, mu={mu:.2f}, inliers={np.sum(good)}/{len(good)}"
+        )
 
         bundle_adjust(
             cameras,
@@ -254,14 +272,14 @@ def iterative_bundle_adjustment(
 
 
 def bundle_adjust(
-        cameras: list[CameraModel],
-        points_2d: NDArray[np.float64],
-        board_observations: BoardObservations,
-        loss: str = "linear",
-        threshold: float = 50,
-        ftol: float = 1e-4,
-        max_nfev: int = 1000,
-        start_params: NDArray[np.float64] | None = None,
+    cameras: list[CameraModel],
+    points_2d: NDArray[np.float64],
+    board_observations: BoardObservations,
+    loss: str = "linear",
+    threshold: float = 50,
+    ftol: float = 1e-4,
+    max_nfev: int = 1000,
+    start_params: NDArray[np.float64] | None = None,
 ) -> float:
     """Single scipy.least_squares bundle-adjust pass; mutates cameras in place."""
     if points_2d.shape[0] != len(cameras):
@@ -272,13 +290,17 @@ def bundle_adjust(
 
     board_observations.corner_ids_map = remap_ids(board_observations.corner_ids)
 
-    x0, num_camera_params = _initialize_params_bundle(cameras, points_2d, board_observations)
+    x0, num_camera_params = _initialize_params_bundle(
+        cameras, points_2d, board_observations
+    )
 
     if start_params is not None:
         x0 = start_params
         num_camera_params = PARAMS_PER_CAMERA
 
-    jac_sparse = _jac_sparsity_bundle(cameras, points_2d, num_camera_params, board_observations)
+    jac_sparse = _jac_sparsity_bundle(
+        cameras, points_2d, num_camera_params, board_observations
+    )
 
     opt = optimize.least_squares(
         _error_fun_bundle,
@@ -304,11 +326,11 @@ def bundle_adjust(
 
 
 def _error_fun_bundle(
-        params: NDArray[np.float64],
-        cameras: list[CameraModel],
-        points_2d: NDArray[np.float64],
-        num_camera_params: int,
-        board_observations: BoardObservations,
+    params: NDArray[np.float64],
+    cameras: list[CameraModel],
+    points_2d: NDArray[np.float64],
+    num_camera_params: int,
+    board_observations: BoardObservations,
 ) -> NDArray[np.float64]:
     """Residual function for scipy.least_squares bundle adjustment.
 
@@ -335,7 +357,7 @@ def _error_fun_bundle(
     # -- Inline apply_camera_params: mutate cameras directly from params --
     for camera_index in range(num_cameras):
         param_start = camera_index * num_camera_params
-        p = params[param_start: param_start + num_camera_params]
+        p = params[param_start : param_start + num_camera_params]
         cam = cameras[camera_index]
         focal = float(p[6])
         cam.intrinsics.fx = focal
@@ -352,7 +374,9 @@ def _error_fun_bundle(
     # -- Extract 3D points from param vector --
     total_cam_params = num_camera_params * num_cameras
     num_3d_params = num_points * 3
-    points_3d_test = params[total_cam_params: total_cam_params + num_3d_params].reshape(-1, 3)
+    points_3d_test = params[
+        total_cam_params : total_cam_params + num_3d_params
+    ].reshape(-1, 3)
 
     # -- Inline reprojection error (avoids Triangulator construction) --
     nan_mask = np.isnan(points_3d_test).any(axis=1)
@@ -382,8 +406,12 @@ def _error_fun_bundle(
     min_scale = np.min(objp[objp > 0])
     num_boards = int(np.max(ids)) + 1
     board_param_start = total_cam_params + num_3d_params
-    rvecs = params[board_param_start: board_param_start + num_boards * 3].reshape(-1, 3)
-    tvecs = params[board_param_start + num_boards * 3: board_param_start + num_boards * 6].reshape(-1, 3)
+    rvecs = params[board_param_start : board_param_start + num_boards * 3].reshape(
+        -1, 3
+    )
+    tvecs = params[
+        board_param_start + num_boards * 3 : board_param_start + num_boards * 6
+    ].reshape(-1, 3)
     expected = transform_points(objp, rvecs[ids], tvecs[ids])
     errors_obj = 2 * (points_3d_test - expected).ravel() / min_scale
 
@@ -391,10 +419,10 @@ def _error_fun_bundle(
 
 
 def _jac_sparsity_bundle(
-        cameras: list[CameraModel],
-        points_2d: NDArray[np.float64],
-        num_camera_params: int,
-        board_observations: BoardObservations,
+    cameras: list[CameraModel],
+    points_2d: NDArray[np.float64],
+    num_camera_params: int,
+    board_observations: BoardObservations,
 ) -> dok_matrix:
     point_indices = np.zeros(points_2d.shape, dtype="int32")
     cam_indices = np.zeros(points_2d.shape, dtype="int32")
@@ -416,7 +444,9 @@ def _jac_sparsity_bundle(
     num_params = total_params_reproj + total_board_params
 
     num_good_values = np.sum(good)
-    num_errors = num_good_values + (num_points * 3 if board_observations is not None else 0)
+    num_errors = num_good_values + (
+        num_points * 3 if board_observations is not None else 0
+    )
 
     A_sparse = dok_matrix((num_errors, num_params), dtype="int16")
 
@@ -427,13 +457,18 @@ def _jac_sparsity_bundle(
     for param_offset in range(num_camera_params):
         A_sparse[ix, cam_indices_good * num_camera_params + param_offset] = 1
     for coord in range(3):
-        A_sparse[ix, num_cameras * num_camera_params + point_indices_good * 3 + coord] = 1
+        A_sparse[
+            ix, num_cameras * num_camera_params + point_indices_good * 3 + coord
+        ] = 1
 
     if board_observations is not None:
         point_ix = np.arange(num_points)
         for i in range(3):
             for j in range(3):
-                A_sparse[num_good_values + point_ix * 3 + i, total_params_reproj + ids * 3 + j] = 1
+                A_sparse[
+                    num_good_values + point_ix * 3 + i,
+                    total_params_reproj + ids * 3 + j,
+                ] = 1
                 A_sparse[
                     num_good_values + point_ix * 3 + i,
                     total_params_reproj + num_boards * 3 + ids * 3 + j,
@@ -448,9 +483,9 @@ def _jac_sparsity_bundle(
 
 
 def _initialize_params_bundle(
-        cameras: list[CameraModel],
-        points_2d: NDArray[np.float64],
-        board_observations: BoardObservations,
+    cameras: list[CameraModel],
+    points_2d: NDArray[np.float64],
+    board_observations: BoardObservations,
 ) -> tuple[NDArray[np.float64], int]:
     """Build the initial parameter vector for bundle adjustment.
 
@@ -474,7 +509,10 @@ def _initialize_params_bundle(
     rvecs = np.zeros((num_boards, 3), dtype="float64")
     tvecs = np.zeros((num_boards, 3), dtype="float64")
 
-    if board_observations.rotation_vectors is not None and board_observations.translation_vectors is not None:
+    if (
+        board_observations.rotation_vectors is not None
+        and board_observations.translation_vectors is not None
+    ):
         rvecs_all = board_observations.rotation_vectors
         tvecs_all = board_observations.translation_vectors
         for board_num in range(num_boards):
@@ -485,7 +523,9 @@ def _initialize_params_bundle(
                 cameras[cam_id].extrinsics.rodrigues_vector,
                 cameras[cam_id].extrinsics.translation,
             )
-            M_board_cam = build_transformation_matrix(rvecs_all[cam_id, point_id], tvecs_all[cam_id, point_id])
+            M_board_cam = build_transformation_matrix(
+                rvecs_all[cam_id, point_id], tvecs_all[cam_id, point_id]
+            )
             M_board = np.linalg.inv(M_cam) @ M_board_cam
             rvec, tvec = get_rtvec(M_board)
             rvecs[board_num] = rvec
@@ -493,12 +533,12 @@ def _initialize_params_bundle(
 
     x0 = np.zeros(total_cam_params + points_3d.size + total_board_params)
     x0[:total_cam_params] = cam_params
-    x0[total_cam_params: total_cam_params + points_3d.size] = points_3d.ravel()
+    x0[total_cam_params : total_cam_params + points_3d.size] = points_3d.ravel()
 
     if board_observations is not None:
         board_start = total_cam_params + points_3d.size
-        x0[board_start: board_start + num_boards * 3] = rvecs.ravel()
-        x0[board_start + num_boards * 3: board_start + num_boards * 6] = tvecs.ravel()
+        x0[board_start : board_start + num_boards * 3] = rvecs.ravel()
+        x0[board_start + num_boards * 3 : board_start + num_boards * 6] = tvecs.ravel()
 
     return x0, num_camera_params
 
@@ -509,9 +549,9 @@ def _initialize_params_bundle(
 
 
 def calibrate_cameras_from_rows(
-        cameras: list[CameraModel],
-        all_rows: list[list[dict[str, Any]]],
-        board: CharucoBoardDefinition,
+    cameras: list[CameraModel],
+    all_rows: list[list[dict[str, Any]]],
+    board: CharucoBoardDefinition,
 ) -> tuple[float, list, list]:
     """Calibrate cameras from charuco board observation rows.
 
@@ -526,7 +566,9 @@ def calibrate_cameras_from_rows(
 
     logger.info(f"Calibrating {num_cameras} cameras")
     for cam_idx, (rows, camera) in enumerate(zip(all_rows, cameras)):
-        logger.info(f"Camera {cam_idx} ({camera.id}): {len(rows)} frames with detections")
+        logger.info(
+            f"Camera {cam_idx} ({camera.id}): {len(rows)} frames with detections"
+        )
         if camera.image_size is None:
             raise ValueError(f"Camera '{camera.id}' has no image size")
 
@@ -535,7 +577,9 @@ def calibrate_cameras_from_rows(
         objp, imgp = charuco_board_ops.get_all_calibration_points(board, rows)
         mixed = [(o, i) for (o, i) in zip(objp, imgp) if len(o) >= 7]
         if len(mixed) == 0:
-            raise ValueError(f"No valid calibration points for camera {cam_idx} (need >= 7)")
+            raise ValueError(
+                f"No valid calibration points for camera {cam_idx} (need >= 7)"
+            )
         logger.info(f"  Camera {cam_idx}: {len(mixed)} usable frames")
         objp, imgp = zip(*mixed)
         matrix = cv2.initCameraMatrix2D(objp, imgp, tuple(camera.image_size))
@@ -549,7 +593,9 @@ def calibrate_cameras_from_rows(
         all_rows[i] = charuco_board_ops.estimate_pose_rows(board, cam, row)
 
     for cam_idx, (rows, camera) in enumerate(zip(all_rows, cameras)):
-        valid_poses = sum(1 for r in rows if r.get("rvec") is not None and r.get("tvec") is not None)
+        valid_poses = sum(
+            1 for r in rows if r.get("rvec") is not None and r.get("tvec") is not None
+        )
         if valid_poses == 0:
             raise ValueError(
                 f"Camera {cam_idx} ({camera.id}) has no frames with enough charuco corners "
@@ -557,7 +603,9 @@ def calibrate_cameras_from_rows(
                 f"Ensure the charuco board is clearly visible and well-lit in every camera's view, "
                 f"and that the correct board dimensions are configured."
             )
-        logger.info(f"  Camera {cam_idx} ({camera.id}): {valid_poses}/{len(rows)} frames have valid board pose")
+        logger.info(
+            f"  Camera {cam_idx} ({camera.id}): {valid_poses}/{len(rows)} frames have valid board pose"
+        )
 
     charuco_frames = [f["framenum"][1] for f in all_rows[0]]
 
@@ -565,7 +613,9 @@ def calibrate_cameras_from_rows(
     cam_ids = camera_ids_from_camera_models(cameras)
     merged = merge_rows(all_rows=all_rows, camera_ids=cam_ids)
 
-    image_points, board_observations = extract_points(merged, board, camera_ids=cam_ids, min_cameras=2)
+    image_points, board_observations = extract_points(
+        merged, board, camera_ids=cam_ids, min_cameras=2
+    )
     logger.info(f"Extracted points: shape={image_points.shape}")
 
     logger.info("Initializing camera extrinsics...")
@@ -580,7 +630,9 @@ def calibrate_cameras_from_rows(
     apply_extrinsics(cameras, rvecs, tvecs)
 
     logger.info("Starting iterative bundle adjustment...")
-    error = iterative_bundle_adjustment(cameras, image_points, board_observations, error_threshold=1.0)
+    error = iterative_bundle_adjustment(
+        cameras, image_points, board_observations, error_threshold=1.0
+    )
     logger.info(f"Calibration complete — final error: {error:.4f}")
 
     return error, merged, charuco_frames

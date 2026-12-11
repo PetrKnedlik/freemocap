@@ -1,4 +1,5 @@
 """E2E: validate that the trusted posthoc output is actually *human-shaped*."""
+
 import logging
 
 import pytest

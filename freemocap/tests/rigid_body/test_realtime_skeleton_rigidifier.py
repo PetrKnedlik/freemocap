@@ -3,29 +3,45 @@
 Needs the live skellyforge canonical models (26 body bones / 20 hand bones) and
 the skellytracker RTMPose->canonical mapping YAMLs in the venv.
 """
+
 import numpy as np
 import pytest
 
-from freemocap.core.tasks.mocap.rigid_body.skeleton_rigidifier import RealtimeSkeletonRigidifier
+from freemocap.core.tasks.mocap.rigid_body.skeleton_rigidifier import (
+    RealtimeSkeletonRigidifier,
+)
 
 
 def _upright_rtmpose_pose() -> dict[str, np.ndarray]:
     """A crude upright standing pose in mm (RTMPose body keypoint names)."""
+
     def p(x, y, z):
         return np.array([float(x), float(y), float(z)])
+
     return {
         "nose": p(0, 1720, 0),
-        "left_eye": p(-30, 1730, 0), "right_eye": p(30, 1730, 0),
-        "left_ear": p(-60, 1700, 0), "right_ear": p(60, 1700, 0),
-        "left_shoulder": p(-200, 1450, 0), "right_shoulder": p(200, 1450, 0),
-        "left_elbow": p(-220, 1150, 0), "right_elbow": p(220, 1150, 0),
-        "left_wrist": p(-230, 900, 0), "right_wrist": p(230, 900, 0),
-        "left_hip": p(-120, 950, 0), "right_hip": p(120, 950, 0),
-        "left_knee": p(-130, 500, 0), "right_knee": p(130, 500, 0),
-        "left_ankle": p(-140, 80, 0), "right_ankle": p(140, 80, 0),
-        "left_big_toe": p(-140, 20, 150), "right_big_toe": p(140, 20, 150),
-        "left_small_toe": p(-160, 20, 140), "right_small_toe": p(160, 20, 140),
-        "left_heel": p(-140, 40, -40), "right_heel": p(140, 40, -40),
+        "left_eye": p(-30, 1730, 0),
+        "right_eye": p(30, 1730, 0),
+        "left_ear": p(-60, 1700, 0),
+        "right_ear": p(60, 1700, 0),
+        "left_shoulder": p(-200, 1450, 0),
+        "right_shoulder": p(200, 1450, 0),
+        "left_elbow": p(-220, 1150, 0),
+        "right_elbow": p(220, 1150, 0),
+        "left_wrist": p(-230, 900, 0),
+        "right_wrist": p(230, 900, 0),
+        "left_hip": p(-120, 950, 0),
+        "right_hip": p(120, 950, 0),
+        "left_knee": p(-130, 500, 0),
+        "right_knee": p(130, 500, 0),
+        "left_ankle": p(-140, 80, 0),
+        "right_ankle": p(140, 80, 0),
+        "left_big_toe": p(-140, 20, 150),
+        "right_big_toe": p(140, 20, 150),
+        "left_small_toe": p(-160, 20, 140),
+        "right_small_toe": p(160, 20, 140),
+        "left_heel": p(-140, 40, -40),
+        "right_heel": p(140, 40, -40),
     }
 
 
@@ -103,7 +119,7 @@ def test_lengths_track_measured_median():
         _frame(rig, pose, t=float(i))
     learned = rig.body_bone_lengths["left_shoulder->left_elbow"]
     assert learned == pytest.approx(observed)  # median of identical frames
-    assert abs(learned - seed) > 1.0           # actually moved off the seed
+    assert abs(learned - seed) > 1.0  # actually moved off the seed
 
 
 def test_reset_clears_learned_lengths():

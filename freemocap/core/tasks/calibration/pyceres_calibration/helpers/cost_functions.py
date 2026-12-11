@@ -15,7 +15,9 @@ from scipy.spatial.transform import Rotation
 # =============================================================================
 
 
-def _quat_wxyz_to_rotation_matrix(quat_wxyz: NDArray[np.float64]) -> NDArray[np.float64]:
+def _quat_wxyz_to_rotation_matrix(
+    quat_wxyz: NDArray[np.float64],
+) -> NDArray[np.float64]:
     """Convert [w, x, y, z] quaternion to 3x3 rotation matrix."""
     w, x, y, z = quat_wxyz
     return Rotation.from_quat([x, y, z, w]).as_matrix()
@@ -157,12 +159,14 @@ class CharucoReprojectionCost(pyceres.CostFunction):
                         for i in range(2):
                             jacobians[block_idx][i * block_size + j] = 0.0
                     else:
-                        proj_plus = _project_point(point_camera=pc, intrinsics=params_copy[2])
+                        proj_plus = _project_point(
+                            point_camera=pc, intrinsics=params_copy[2]
+                        )
                         res_plus = self.weight * (self.observed_pixel - proj_plus)
                         for i in range(2):
                             jacobians[block_idx][i * block_size + j] = (
-                                (res_plus[i] - residuals[i]) / eps
-                            )
+                                res_plus[i] - residuals[i]
+                            ) / eps
 
         return True
 

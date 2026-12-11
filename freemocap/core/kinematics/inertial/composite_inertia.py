@@ -3,6 +3,7 @@
 Point-mass form for Phase 1: each segment contributes only the parallel-axis
 ("orbital") term m((d.d)I - d d^T). Segment self-inertia J_i is added in Phase 2.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -57,5 +58,7 @@ def equimomental_semi_axes(*, moments: np.ndarray, total_mass: float) -> np.ndar
     ix, iy, iz = float(moments[0]), float(moments[1]), float(moments[2])
     raw = np.array([iy + iz - ix, ix + iz - iy, ix + iy - iz], dtype=np.float64)
     if np.any(raw < -1e-6 * max(ix, iy, iz, 1.0)):
-        raise ValueError(f"principal moments violate the triangle inequality: {moments}")
+        raise ValueError(
+            f"principal moments violate the triangle inequality: {moments}"
+        )
     return np.sqrt(np.clip(raw, 0.0, None) * (5.0 / (2.0 * total_mass)))

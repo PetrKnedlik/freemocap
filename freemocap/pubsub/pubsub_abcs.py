@@ -4,7 +4,10 @@ from dataclasses import dataclass, field
 from queue import Empty, Full
 from typing import TypeVar, Generic, ClassVar
 
-from freemocap.core.types.type_overloads import TopicPublicationQueue, TopicSubscriptionQueue
+from freemocap.core.types.type_overloads import (
+    TopicPublicationQueue,
+    TopicSubscriptionQueue,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -14,10 +17,11 @@ _TOPIC_QUEUE_MAXSIZE: int = 100  # prevents unbounded growth when consumers lag
 @dataclass
 class TopicMessageABC:
     """Base for all message data models."""
+
     pass
 
 
-MessageType = TypeVar('MessageType', bound=TopicMessageABC)
+MessageType = TypeVar("MessageType", bound=TopicMessageABC)
 
 
 @dataclass(eq=False)
@@ -33,7 +37,8 @@ class PubSubTopicABC(Generic[MessageType]):
     Set queue_maxsize=0 on a subclass for an unbounded queue (e.g. topics
     where the producer can outrun the consumer before the consumer starts).
     """
-    topic_registry: ClassVar[set[type['PubSubTopicABC']]] = set()
+
+    topic_registry: ClassVar[set[type["PubSubTopicABC"]]] = set()
     queue_maxsize: ClassVar[int] = _TOPIC_QUEUE_MAXSIZE
 
     message_type: type[TopicMessageABC] = TopicMessageABC
@@ -49,7 +54,7 @@ class PubSubTopicABC(Generic[MessageType]):
         PubSubTopicABC.topic_registry.add(cls)
 
     @classmethod
-    def get_registered_topics(cls) -> set[type['PubSubTopicABC']]:
+    def get_registered_topics(cls) -> set[type["PubSubTopicABC"]]:
         return cls.topic_registry.copy()
 
     def get_subscription(self) -> TopicSubscriptionQueue:
@@ -111,14 +116,14 @@ class PubSubTopicABC(Generic[MessageType]):
         # explicitly drain again before shutdown (see PosthocPipeline.drain_and_
         # get_messages()). So the residual loss window is narrow and pre-existing,
         # not something this introduces.
-        if hasattr(self.publication, 'close'):
+        if hasattr(self.publication, "close"):
             self.publication.close()
-        if hasattr(self.publication, 'cancel_join_thread'):
+        if hasattr(self.publication, "cancel_join_thread"):
             self.publication.cancel_join_thread()
         for sub in self.subscriptions:
-            if hasattr(sub, 'close'):
+            if hasattr(sub, "close"):
                 sub.close()
-            if hasattr(sub, 'cancel_join_thread'):
+            if hasattr(sub, "cancel_join_thread"):
                 sub.cancel_join_thread()
         self.subscriptions.clear()
 
@@ -127,9 +132,10 @@ class PubSubTopicABC(Generic[MessageType]):
 # Factory Function
 # ============================================================================
 
+
 def create_topic(
-        message_type: type[MessageType],
-        queue_maxsize: int | None = None,
+    message_type: type[MessageType],
+    queue_maxsize: int | None = None,
 ) -> type[PubSubTopicABC[MessageType]]:
     """
     Factory that creates a topic class for a message type.
@@ -140,14 +146,14 @@ def create_topic(
     Pass queue_maxsize=0 for an unbounded queue on topics where a slow-starting
     consumer (e.g. a child process) must not lose messages produced before it starts.
     """
-    topic_name = message_type.__name__.replace('Message', 'Topic')
+    topic_name = message_type.__name__.replace("Message", "Topic")
 
     attrs: dict = {
-        'message_type': message_type,
-        '__module__': message_type.__module__,
+        "message_type": message_type,
+        "__module__": message_type.__module__,
     }
     if queue_maxsize is not None:
-        attrs['queue_maxsize'] = queue_maxsize
+        attrs["queue_maxsize"] = queue_maxsize
 
     topic_class = type(topic_name, (PubSubTopicABC,), attrs)
 

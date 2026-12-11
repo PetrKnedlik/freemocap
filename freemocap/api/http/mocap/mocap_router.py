@@ -8,12 +8,21 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from skellycam.core.recorders.videos.parse_video_filename import ParsedVideoFilename
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
-from skelly_synchronize.core.models import SyncMethod, SyncRequest, SyncResult, VideoBackendKind
+from skelly_synchronize.core.models import (
+    SyncMethod,
+    SyncRequest,
+    SyncResult,
+    VideoBackendKind,
+)
 
 from freemocap.app.freemocap_application import get_freemocap_app
 from freemocap.core.pipeline.posthoc.video_group_helper import VideoHelper
 from freemocap.core.tasks.mocap.mocap_task_config import PosthocMocapPipelineConfig
-from freemocap.system.default_paths import FREEMOCAP_TEST_DATA_PATH, default_recording_name, get_default_freemocap_recordings_path
+from freemocap.system.default_paths import (
+    FREEMOCAP_TEST_DATA_PATH,
+    default_recording_name,
+    get_default_freemocap_recordings_path,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +61,9 @@ class StopMocapRecordingRequest(BaseModel):
 
 
 def _process_mocap_request_schema_extra(schema: dict) -> None:
-    schema["examples"] = [ProcessMocapRecordingRequest.create_test_data_request().model_dump()]
+    schema["examples"] = [
+        ProcessMocapRecordingRequest.create_test_data_request().model_dump()
+    ]
 
 
 class ProcessMocapRecordingRequest(BaseModel):
@@ -70,7 +81,8 @@ class ProcessMocapRecordingRequest(BaseModel):
     def create_test_data_request(cls) -> "ProcessMocapRecordingRequest":
         config = PosthocMocapPipelineConfig(
             calibration_toml_path=str(
-                Path(FREEMOCAP_TEST_DATA_PATH) / "freemocap_test_data_camera_calibration.toml"
+                Path(FREEMOCAP_TEST_DATA_PATH)
+                / "freemocap_test_data_camera_calibration.toml"
             ),
         )
         return cls(
@@ -138,7 +150,9 @@ class SynchronizeVideosRequest(BaseModel):
     video_paths: list[str] = Field(alias="videoPaths")
     method: SyncMethod = Field(default=SyncMethod.AUDIO, alias="method")
     # Only used when method == BRIGHTNESS; see skelly_synchronize.core.models.SyncRequest.
-    brightness_ratio_threshold: float = Field(default=1000.0, alias="brightnessRatioThreshold")
+    brightness_ratio_threshold: float = Field(
+        default=1000.0, alias="brightnessRatioThreshold"
+    )
 
 
 class SynchronizeVideosStartResponse(BaseModel):
@@ -189,13 +203,18 @@ def _check_video_sync(video_paths: list[str]) -> CheckVideoSyncResponse:
 
     detail = None
     if not synchronized:
-        lines = [f"    {video.camera_id}: {video.frame_count} frames  ({video.filename})" for video in videos]
+        lines = [
+            f"    {video.camera_id}: {video.frame_count} frames  ({video.filename})"
+            for video in videos
+        ]
         detail = (
             "Selected videos must have the same frame count to be synchronized, but they differ:\n"
             + "\n".join(lines)
         )
 
-    return CheckVideoSyncResponse(synchronized=synchronized, videos=videos, detail=detail)
+    return CheckVideoSyncResponse(
+        synchronized=synchronized, videos=videos, detail=detail
+    )
 
 
 @mocap_router.post("/recording/start")
@@ -207,7 +226,9 @@ async def start_mocap_recording(
         recording_info = request.to_recording_info()
         await get_freemocap_app().start_recording_all(recording_info=recording_info)
         logger.info(f"Starting mocap recording: {recording_info}")
-        return StartMocapRecordingResponse(success=True, message="Mocap recording started")
+        return StartMocapRecordingResponse(
+            success=True, message="Mocap recording started"
+        )
     except Exception as e:
         logger.exception(f"Error starting mocap recording: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -246,7 +267,9 @@ async def check_video_sync(request: CheckVideoSyncRequest) -> CheckVideoSyncResp
 
 
 @mocap_router.post("/recording/synchronize", status_code=201)
-async def synchronize_videos(request: SynchronizeVideosRequest) -> SynchronizeVideosStartResponse:
+async def synchronize_videos(
+    request: SynchronizeVideosRequest,
+) -> SynchronizeVideosStartResponse:
     """Start a background job that aligns/trims a group of videos to a shared frame count.
 
     Runs skelly_synchronize's audio-cross-correlation or brightness-flash detection
@@ -281,7 +304,9 @@ async def synchronize_videos(request: SynchronizeVideosRequest) -> SynchronizeVi
         create_debug_artifacts=True,
     )
     job = get_freemocap_app().create_sync_job(sync_request)
-    logger.info(f"Started sync job [{job.id}] for {len(paths)} video(s), method={request.method}")
+    logger.info(
+        f"Started sync job [{job.id}] for {len(paths)} video(s), method={request.method}"
+    )
     return SynchronizeVideosStartResponse(job_id=job.id)
 
 
@@ -314,11 +339,15 @@ async def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
     if request.sync_job_id:
         job = get_freemocap_app().sync_job_manager.get_job(request.sync_job_id)
         if job is None:
-            raise HTTPException(status_code=404, detail=f"Sync job not found: {request.sync_job_id}")
+            raise HTTPException(
+                status_code=404, detail=f"Sync job not found: {request.sync_job_id}"
+            )
         if job.error is not None:
             raise HTTPException(status_code=500, detail=job.error)
         if not job.finished:
-            raise HTTPException(status_code=425, detail="Synchronization still in progress")
+            raise HTTPException(
+                status_code=425, detail="Synchronization still in progress"
+            )
         sync_result = job.result
     else:
         check_result = _check_video_sync(request.video_paths)
@@ -330,7 +359,9 @@ async def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
         if request.base_directory
         else Path(get_default_freemocap_recordings_path())
     )
-    recording_name = request.recording_name or default_recording_name(string_tag="imported")
+    recording_name = request.recording_name or default_recording_name(
+        string_tag="imported"
+    )
 
     # Legacy layout only — a single `synchronized_videos` folder at the recording root.
     # Not `RecordingStructure.create_on_disk()`: that also creates `videos/annotated`,
@@ -364,12 +395,16 @@ async def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
                         status_code=500,
                         detail=f"No synchronized output found for '{src.name}'",
                     )
-                shutil.copy2(synced_video.filepath, synchronized_videos_dir / f"{src.stem}.mp4")
+                shutil.copy2(
+                    synced_video.filepath, synchronized_videos_dir / f"{src.stem}.mp4"
+                )
         else:
             for video_path in request.video_paths:
                 src = Path(video_path).expanduser()
                 if not src.is_file():
-                    raise HTTPException(status_code=400, detail=f"Video file not found: {video_path}")
+                    raise HTTPException(
+                        status_code=400, detail=f"Video file not found: {video_path}"
+                    )
                 shutil.copy2(src, synchronized_videos_dir / src.name)
     except Exception as e:
         logger.exception(f"Error importing videos into {recording_path}: {e}")
@@ -380,7 +415,9 @@ async def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
     if sync_result is not None and request.sync_job_id:
         # job_tmp_dir is the shared parent of both `raw/` and `synchronized/`
         # (see synchronize_videos()) — one rmtree cleans up both.
-        shutil.rmtree(sync_result.synchronized_video_folder_path.parent, ignore_errors=True)
+        shutil.rmtree(
+            sync_result.synchronized_video_folder_path.parent, ignore_errors=True
+        )
         get_freemocap_app().sync_job_manager.cleanup_job(request.sync_job_id)
 
     logger.info(f"Imported {len(request.video_paths)} video(s) into {recording_path}")
@@ -393,7 +430,9 @@ async def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
 
 
 @mocap_router.post("/recording/process")
-async def process_mocap_recording(request: ProcessMocapRecordingRequest) -> MocapRecordingResponse:
+async def process_mocap_recording(
+    request: ProcessMocapRecordingRequest,
+) -> MocapRecordingResponse:
     """Process a previously recorded session with mocap pipeline."""
     app = get_freemocap_app()
     try:
@@ -407,7 +446,9 @@ async def process_mocap_recording(request: ProcessMocapRecordingRequest) -> Moca
             recording_info=recording_info,
             mocap_config=request.mocap_config,
         )
-        logger.info(f"Processing mocap recording at: {recording_info.full_recording_path}")
+        logger.info(
+            f"Processing mocap recording at: {recording_info.full_recording_path}"
+        )
         return MocapRecordingResponse(
             success=True,
             message="Mocap processing pipeline launched",

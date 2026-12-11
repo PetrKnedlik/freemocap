@@ -19,10 +19,19 @@ from scipy.spatial.transform import Rotation
 
 from freemocap.core.tasks.calibration.shared.camera_intrinsics import CameraIntrinsics
 from freemocap.core.tasks.calibration.shared.camera_extrinsics import CameraExtrinsics
-from freemocap.core.tasks.calibration.charuco_board.charuco_corners import CharucoCornersObservation
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
-from freemocap.core.tasks.calibration.shared.transform_math import build_transformation_matrix, robust_average_transforms, \
-    build_maximum_spanning_tree, find_spanning_tree_pairs, get_rtvec
+from freemocap.core.tasks.calibration.charuco_board.charuco_corners import (
+    CharucoCornersObservation,
+)
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
+from freemocap.core.tasks.calibration.shared.transform_math import (
+    build_transformation_matrix,
+    robust_average_transforms,
+    build_maximum_spanning_tree,
+    find_spanning_tree_pairs,
+    get_rtvec,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +92,9 @@ def initialize_intrinsics(
                 f"Had {len(observations)} total frames."
             )
 
-        logger.info(f"Camera '{cam_name}': calibrating intrinsics from {len(obj_points)} frames")
+        logger.info(
+            f"Camera '{cam_name}': calibrating intrinsics from {len(obj_points)} frames"
+        )
 
         ret, camera_matrix, dist_coeffs, _, _ = cv2.calibrateCamera(
             obj_points,
@@ -91,7 +102,10 @@ def initialize_intrinsics(
             imageSize=(width, height),
             cameraMatrix=None,
             distCoeffs=None,
-            flags=cv2.CALIB_FIX_K3 | cv2.CALIB_FIX_K4 | cv2.CALIB_FIX_K5 | cv2.CALIB_FIX_K6,
+            flags=cv2.CALIB_FIX_K3
+            | cv2.CALIB_FIX_K4
+            | cv2.CALIB_FIX_K5
+            | cv2.CALIB_FIX_K6,
         )
 
         if not ret:
@@ -172,7 +186,9 @@ def _estimate_board_poses(
         if not success:
             continue
 
-        poses[obs.frame_index] = build_transformation_matrix(rvec=rvec.ravel(), tvec=tvec.ravel())
+        poses[obs.frame_index] = build_transformation_matrix(
+            rvec=rvec.ravel(), tvec=tvec.ravel()
+        )
 
     return poses
 
@@ -277,7 +293,9 @@ def initialize_extrinsics(
         node_ids=camera_names,
     )
     pairs = find_spanning_tree_pairs(graph=graph)
-    logger.info(f"Spanning tree pairs: {[(camera_names[a], camera_names[b]) for a, b in pairs]}")
+    logger.info(
+        f"Spanning tree pairs: {[(camera_names[a], camera_names[b]) for a, b in pairs]}"
+    )
 
     # Step 3: Chain pairwise transforms from root
     cam_to_world: dict[int, NDArray[np.float64]] = {0: np.eye(4, dtype=np.float64)}
@@ -351,7 +369,9 @@ def initialize_board_poses(
     board_poses: dict[int, tuple[NDArray[np.float64], NDArray[np.float64]]] = {}
 
     # Build per-frame lookup: frame_index → list of (cam_name, observation)
-    frame_lookup: dict[int, list[tuple[str, CharucoCornersObservation]]] = defaultdict(list)
+    frame_lookup: dict[int, list[tuple[str, CharucoCornersObservation]]] = defaultdict(
+        list
+    )
     for cam_name, observations in observations_by_camera.items():
         for obs in observations:
             frame_lookup[obs.frame_index].append((cam_name, obs))
@@ -395,7 +415,9 @@ def initialize_board_poses(
                 continue
 
             # Board pose in camera frame
-            T_cam_board = build_transformation_matrix(rvec=rvec.ravel(), tvec=tvec.ravel())
+            T_cam_board = build_transformation_matrix(
+                rvec=rvec.ravel(), tvec=tvec.ravel()
+            )
 
             # Camera extrinsics: T_cam_world (world → camera)
             ext = extrinsics[cam_name]

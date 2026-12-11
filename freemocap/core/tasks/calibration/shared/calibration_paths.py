@@ -22,4 +22,7 @@ def create_camera_calibration_file_name(recording_name: str) -> str:
 
 def get_last_successful_calibration_toml_path() -> Path:
     """Get the path for the last successful calibration TOML file."""
-    return get_calibrations_folder_path() / f"{LAST_SUCCESSFUL_CAMERA_CALIBRATION_STRING}.toml"
+    return (
+        get_calibrations_folder_path()
+        / f"{LAST_SUCCESSFUL_CAMERA_CALIBRATION_STRING}.toml"
+    )

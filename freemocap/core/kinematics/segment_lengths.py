@@ -20,6 +20,7 @@ Only the rigorous limb segments (upper arm, forearm, thigh, shank) are assessed:
 the canonical model flags its torso/head ratios as rough seeds, so they are
 unsuitable for a strict proportionality check.
 """
+
 from __future__ import annotations
 
 from collections import deque
@@ -48,6 +49,7 @@ class SegmentDef:
         """Key into the canonical model's bone_length_ratios ("parent->child")."""
         return f"{self.proximal}->{self.distal}"
 
+
 # TODO - Why tf is this not aligned iwth our skellyforge cannonical skeleton defs??
 LIMB_SEGMENTS: tuple[SegmentDef, ...] = (
     SegmentDef("left_upper_arm", "left_shoulder", "left_elbow", "upper_arm"),
@@ -69,7 +71,9 @@ def canonical_bone_length_ratios() -> dict[str, float]:
     ``AnatomicalStructure``. Cached — loaded once per process.
     """
     from skellyforge.skellymodels.models.anatomical_structure import AnatomicalStructure
-    from skellyforge.skellymodels.models.tracking_model_info import CanonicalBodyModelInfo
+    from skellyforge.skellymodels.models.tracking_model_info import (
+        CanonicalBodyModelInfo,
+    )
 
     anatomy = AnatomicalStructure.from_model_info(CanonicalBodyModelInfo(), "body")
     ratios = anatomy.bone_length_ratios
@@ -86,14 +90,15 @@ def canonical_bone_length_ratios() -> dict[str, float]:
 @dataclass(frozen=True, slots=True)
 class HumanShapeThresholds:
     """Pass/fail bars for the human-shape and equivalence checks (balanced)."""
-    max_temporal_cv: float = 0.15        # per-segment length stability over time
-    max_proportion_cv: float = 0.15      # spread of implied heights across segments
-    max_symmetry_diff: float = 0.15      # |L-R| / mean for each paired segment
-    min_height_mm: float = 1000.0        # plausible standing-height range (mm)
+
+    max_temporal_cv: float = 0.15  # per-segment length stability over time
+    max_proportion_cv: float = 0.15  # spread of implied heights across segments
+    max_symmetry_diff: float = 0.15  # |L-R| / mean for each paired segment
+    min_height_mm: float = 1000.0  # plausible standing-height range (mm)
     max_height_mm: float = 2200.0
-    max_equivalence_diff: float = 0.25   # |a-b| / b for realtime-vs-posthoc medians
-    min_valid_fraction: float = 0.25     # a segment needs ≥ this fraction of valid frames
-    min_assessable_segments: int = 4     # need at least this many usable segments
+    max_equivalence_diff: float = 0.25  # |a-b| / b for realtime-vs-posthoc medians
+    min_valid_fraction: float = 0.25  # a segment needs ≥ this fraction of valid frames
+    min_assessable_segments: int = 4  # need at least this many usable segments
 
 
 DEFAULT_THRESHOLDS = HumanShapeThresholds()
@@ -194,7 +199,8 @@ class SegmentLengthReport:
         return {
             name: s
             for name, s in self.stats.items()
-            if s.valid_fraction >= self.thresholds.min_valid_fraction and s.median_mm > 0
+            if s.valid_fraction >= self.thresholds.min_valid_fraction
+            and s.median_mm > 0
         }
 
     @property
@@ -287,7 +293,8 @@ class SegmentLengthReport:
         sym = self.symmetry_diffs()
         if sym:
             lines.append(
-                "  -> symmetry: " + ", ".join(f"{p}={d:.1%}" for p, d in sorted(sym.items()))
+                "  -> symmetry: "
+                + ", ".join(f"{p}={d:.1%}" for p, d in sorted(sym.items()))
             )
         return "\n".join(lines)
 
@@ -412,13 +419,20 @@ class StreamingSegmentLengthMonitor:
                     - np.asarray(proximal, dtype=float).reshape(3)
                 )
             )
-            self._buffers[seg.name].append(length if np.isfinite(length) and length > 0 else float("nan"))
+            self._buffers[seg.name].append(
+                length if np.isfinite(length) and length > 0 else float("nan")
+            )
         self._n_seen += 1
 
     def report(self) -> SegmentLengthReport:
-        lengths = {name: np.asarray(buf, dtype=float) for name, buf in self._buffers.items()}
+        lengths = {
+            name: np.asarray(buf, dtype=float) for name, buf in self._buffers.items()
+        }
         return report_from_segment_lengths(
-            lengths, ratios=self._ratios, segments=self.segments, thresholds=self.thresholds
+            lengths,
+            ratios=self._ratios,
+            segments=self.segments,
+            thresholds=self.thresholds,
         )
 
 
@@ -484,7 +498,9 @@ def find_body_csv(path) -> Path:
         if preferred.exists():
             return preferred
         matches = sorted(directory.glob("*body_3d_xyz.csv"))
-        body_tracker_matches = [m for m in matches if not m.name.startswith("charuco_board")]
+        body_tracker_matches = [
+            m for m in matches if not m.name.startswith("charuco_board")
+        ]
         if body_tracker_matches:
             return body_tracker_matches[0]
     raise FileNotFoundError(f"No *body_3d_xyz.csv found under {path}")
@@ -532,16 +548,20 @@ def load_body_positions_from_csv(csv_path) -> dict[str, np.ndarray]:
         z_col = f"{name}_z"
         if y_col not in cols or z_col not in cols:
             continue
-        arr = np.column_stack([
-            df[x_col].to_numpy(dtype=float),
-            df[y_col].to_numpy(dtype=float),
-            df[z_col].to_numpy(dtype=float),
-        ])
+        arr = np.column_stack(
+            [
+                df[x_col].to_numpy(dtype=float),
+                df[y_col].to_numpy(dtype=float),
+                df[z_col].to_numpy(dtype=float),
+            ]
+        )
         positions[name] = arr
     return positions
 
 
-def format_report_block(report: SegmentLengthReport, *, source: str | None = None) -> str:
+def format_report_block(
+    report: SegmentLengthReport, *, source: str | None = None
+) -> str:
     """Render a nicely formatted, ASCII-only statistics block for the CLI.
 
     A per-segment table (mean / median / std / CV / min / max / implied height)
@@ -575,13 +595,20 @@ def format_report_block(report: SegmentLengthReport, *, source: str | None = Non
     n_frames = max((s.n_frames for s in report.stats.values()), default=0)
     coverage = (
         float(np.mean([s.valid_fraction for s in report.stats.values()])) * 100.0
-        if report.stats else 0.0
+        if report.stats
+        else 0.0
     )
     lines.append("  GENERAL STATISTICS")
     lines.append(f"    frames analyzed        : {n_frames}")
-    lines.append(f"    segments measured      : {len(assessable)} / {len(report.stats)}")
+    lines.append(
+        f"    segments measured      : {len(assessable)} / {len(report.stats)}"
+    )
     lines.append(f"    mean valid coverage    : {coverage:.1f}%")
-    implied = [s.implied_height_mm for s in assessable.values() if np.isfinite(s.implied_height_mm)]
+    implied = [
+        s.implied_height_mm
+        for s in assessable.values()
+        if np.isfinite(s.implied_height_mm)
+    ]
     if implied:
         lines.append(
             f"    implied height (mm)    : mean {np.mean(implied):.0f}  "

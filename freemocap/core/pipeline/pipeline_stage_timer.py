@@ -7,6 +7,7 @@ The aggregator runs a `PipelineTimingReporter` thread that subscribes,
 maintains rolling windows across all nodes, and prints one consolidated
 report (see `pipeline_timing_reporter.py`).
 """
+
 import logging
 import time
 from dataclasses import dataclass, field
@@ -35,11 +36,11 @@ class PipelineStageTimer:
         self.samples[stage].append(elapsed_ms)
 
     def maybe_flush(
-            self,
-            *,
-            publication_queue: TopicPublicationQueue,
-            node_kind: str,
-            camera_id: str | None = None,
+        self,
+        *,
+        publication_queue: TopicPublicationQueue,
+        node_kind: str,
+        camera_id: str | None = None,
     ) -> None:
         from freemocap.pubsub.pubsub_topics import PipelineTimingMessage
 
@@ -50,7 +51,9 @@ class PipelineStageTimer:
         if not self.samples:
             return
 
-        batch = {stage: list(values) for stage, values in self.samples.items() if values}
+        batch = {
+            stage: list(values) for stage, values in self.samples.items() if values
+        }
         for values in self.samples.values():
             values.clear()
         if not batch:

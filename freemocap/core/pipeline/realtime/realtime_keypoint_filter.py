@@ -18,7 +18,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from freemocap.core.tasks.mocap.realtime_filtering.one_euro_filter import OneEuroFilter1D
+from freemocap.core.tasks.mocap.realtime_filtering.one_euro_filter import (
+    OneEuroFilter1D,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,13 +64,20 @@ class RealtimeKeypointFilter:
 
     # Per-keypoint state: each value is a tuple of ``dims`` OneEuroFilter1D
     # instances, one per spatial axis.
-    _filters: dict[str, tuple[OneEuroFilter1D, ...]] = field(default_factory=dict, init=False, repr=False)
-    _prediction_counts: dict[str, int] = field(default_factory=dict, init=False, repr=False)
+    _filters: dict[str, tuple[OneEuroFilter1D, ...]] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    _prediction_counts: dict[str, int] = field(
+        default_factory=dict, init=False, repr=False
+    )
     _last_t: float | None = field(default=None, init=False, repr=False)
 
     # ------------------------------------------------------------------
     def filter(
-        self, *, t: float, raw_keypoints: dict[str, np.ndarray],
+        self,
+        *,
+        t: float,
+        raw_keypoints: dict[str, np.ndarray],
     ) -> FilteredKeypoints:
         """Return smoothed + gap-filled keypoints with predicted-name provenance.
 
@@ -88,7 +97,9 @@ class RealtimeKeypointFilter:
                 f"Non-monotonic timestamp: t={t} <= last_t={self._last_t}. "
                 f"Skipping filter for this frame."
             )
-            return FilteredKeypoints(positions=raw_keypoints, predicted_names=frozenset())
+            return FilteredKeypoints(
+                positions=raw_keypoints, predicted_names=frozenset()
+            )
         self._last_t = t
 
         result: dict[str, np.ndarray] = {}
@@ -99,7 +110,8 @@ class RealtimeKeypointFilter:
             if name not in self._filters:
                 self._filters[name] = tuple(
                     OneEuroFilter1D(
-                        t0=t, x0=float(pos_f[i]),
+                        t0=t,
+                        x0=float(pos_f[i]),
                         min_cutoff=self.min_cutoff,
                         beta=self.beta,
                         d_cutoff=self.d_cutoff,
@@ -110,10 +122,12 @@ class RealtimeKeypointFilter:
                 result[name] = pos_f
             else:
                 self._prediction_counts[name] = 0
-                result[name] = np.array([
-                    self._filters[name][i](t=t, x=float(pos_f[i]))
-                    for i in range(self.dims)
-                ])
+                result[name] = np.array(
+                    [
+                        self._filters[name][i](t=t, x=float(pos_f[i]))
+                        for i in range(self.dims)
+                    ]
+                )
 
         # Predict keypoints absent this frame (gap filling).
         predicted: set[str] = set()
@@ -122,10 +136,14 @@ class RealtimeKeypointFilter:
                 continue
             count = self._prediction_counts.get(name, 0)
             if count < self.max_prediction_frames:
-                result[name] = np.array([
-                    filts[i].predict(t=t, velocity_decay=self.prediction_velocity_decay)
-                    for i in range(self.dims)
-                ])
+                result[name] = np.array(
+                    [
+                        filts[i].predict(
+                            t=t, velocity_decay=self.prediction_velocity_decay
+                        )
+                        for i in range(self.dims)
+                    ]
+                )
                 self._prediction_counts[name] = count + 1
                 predicted.add(name)
 

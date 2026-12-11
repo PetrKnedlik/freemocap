@@ -44,9 +44,7 @@ class CameraIntrinsics(BaseModel, TomlMixin):
     def to_camera_matrix(self) -> NDArray[np.float64]:
         """3x3 camera matrix K."""
         return np.array(
-            [[self.fx, 0.0, self.cx],
-             [0.0, self.fy, self.cy],
-             [0.0, 0.0, 1.0]],
+            [[self.fx, 0.0, self.cx], [0.0, self.fy, self.cy], [0.0, 0.0, 1.0]],
             dtype=np.float64,
         )
 
@@ -70,14 +68,16 @@ class CameraIntrinsics(BaseModel, TomlMixin):
 
     @classmethod
     def from_camera_matrix_and_dist(
-            cls,
-            *,
-            camera_matrix: NDArray[np.float64],
-            dist_coeffs: NDArray[np.float64],
+        cls,
+        *,
+        camera_matrix: NDArray[np.float64],
+        dist_coeffs: NDArray[np.float64],
     ) -> "CameraIntrinsics":
         """Construct from a 3x3 camera matrix and distortion coefficients."""
         if camera_matrix.shape != (3, 3):
-            raise ValueError(f"camera_matrix shape {camera_matrix.shape}, expected (3, 3)")
+            raise ValueError(
+                f"camera_matrix shape {camera_matrix.shape}, expected (3, 3)"
+            )
         dist = dist_coeffs.ravel()
         return cls(
             fx=float(camera_matrix[0, 0]),

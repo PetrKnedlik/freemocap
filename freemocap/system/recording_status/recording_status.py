@@ -5,6 +5,7 @@ Owns the list of required Blender-input files and the per-folder checks. Consume
 by the playback router (list + per-recording status), the blender router
 (`/blender/open` pre-flight), and `export_to_blender` (pre-flight before subprocess).
 """
+
 from datetime import datetime, timezone
 from pathlib import Path
 from pydantic import BaseModel
@@ -17,6 +18,7 @@ from freemocap.system.default_paths import (
 OUTPUT_DATA_FOLDER_NAME = "output_data"
 
 VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
+
 
 def _blender_input_files_for(detector: str) -> list[str]:
     """The .npy files the Blender add-on needs, for a given detector's output."""
@@ -66,6 +68,7 @@ def detect_blender_input_detector(output_data: Path) -> str:
             return detector
     return DEFAULT_BLENDER_INPUT_DETECTOR
 
+
 STAGE_RAW_VIDEOS = "Synchronized videos"
 STAGE_CALIBRATION = "Calibration"
 STAGE_BLENDER_INPUTS = "Blender input data (.npy)"
@@ -109,8 +112,7 @@ class RecordingStatus(BaseModel):
 
 
 def missing_blender_input_files(
-    recording_folder_path: str | Path,
-    detector: str
+    recording_folder_path: str | Path, detector: str
 ) -> list[str]:
     output_data = Path(recording_folder_path) / OUTPUT_DATA_FOLDER_NAME
     detector = detect_blender_input_detector(output_data)
@@ -122,8 +124,9 @@ def missing_blender_input_files(
     ]
 
 
-def raise_if_not_blender_ready(recording_folder_path: str|Path, 
-                               detector:str) -> None:
+def raise_if_not_blender_ready(
+    recording_folder_path: str | Path, detector: str
+) -> None:
     """Pre-flight check for export_to_blender. Raises FileNotFoundError listing all missing files."""
     missing = missing_blender_input_files(recording_folder_path, detector)
     if missing:
@@ -134,7 +137,7 @@ def raise_if_not_blender_ready(recording_folder_path: str|Path,
         )
 
 
-def _find_blend_file(recording_folder: str|Path) -> Path | None:
+def _find_blend_file(recording_folder: str | Path) -> Path | None:
     expected = recording_folder / f"{recording_folder.stem}.blend"
     if expected.is_file():
         return expected
@@ -144,9 +147,13 @@ def _find_blend_file(recording_folder: str|Path) -> Path | None:
     return None
 
 
-def _find_calibration_toml(recording_folder: str|Path) -> Path | None:
+def _find_calibration_toml(recording_folder: str | Path) -> Path | None:
     for p in recording_folder.iterdir():
-        if p.is_file() and p.suffix.lower() == ".toml" and "calibration" in p.name.lower():
+        if (
+            p.is_file()
+            and p.suffix.lower() == ".toml"
+            and "calibration" in p.name.lower()
+        ):
             return p
     return None
 
@@ -157,7 +164,9 @@ def _file_status(path: Path, display_name: str | None = None) -> FileStatus:
         return FileStatus(name=name, path=str(path), exists=False)
     try:
         stat = path.stat()
-        mtime = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(timespec="seconds")
+        mtime = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(
+            timespec="seconds"
+        )
         return FileStatus(
             name=name,
             path=str(path),
@@ -173,7 +182,8 @@ def _count_videos(folder: Path) -> int:
     if not folder.is_dir():
         return 0
     return sum(
-        1 for p in folder.iterdir()
+        1
+        for p in folder.iterdir()
         if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
     )
 
@@ -182,7 +192,8 @@ def _list_videos(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
     return sorted(
-        p for p in folder.iterdir()
+        p
+        for p in folder.iterdir()
         if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
     )
 
@@ -246,7 +257,9 @@ def _build_blender_inputs_stage(
     )
 
 
-def _build_annotated_videos_stage(recording_folder: Path) -> tuple[StageStatus, bool, int]:
+def _build_annotated_videos_stage(
+    recording_folder: Path,
+) -> tuple[StageStatus, bool, int]:
     annotated_dir = recording_folder / ANNOTATED_VIDEOS_FOLDER_NAME
     videos = _list_videos(annotated_dir)
     count = len(videos)
@@ -265,7 +278,9 @@ def _build_annotated_videos_stage(recording_folder: Path) -> tuple[StageStatus, 
     )
 
 
-def _build_blender_scene_stage(recording_folder: Path) -> tuple[StageStatus, Path | None]:
+def _build_blender_scene_stage(
+    recording_folder: Path,
+) -> tuple[StageStatus, Path | None]:
     blend_file = _find_blend_file(recording_folder)
     files = [_file_status(blend_file)] if blend_file else []
     return (
@@ -306,7 +321,9 @@ def compute_recording_status(recording_folder_path: Path) -> RecordingStatus:
     raw_videos_stage, synced_video_count = _build_raw_videos_stage(recording_folder)
     calibration_stage, calibration_toml = _build_calibration_stage(recording_folder)
     blender_inputs_stage = _build_blender_inputs_stage(recording_folder)
-    annotated_stage, has_annotated, annotated_count = _build_annotated_videos_stage(recording_folder)
+    annotated_stage, has_annotated, annotated_count = _build_annotated_videos_stage(
+        recording_folder
+    )
     blender_scene_stage, blend_file = _build_blender_scene_stage(recording_folder)
 
     annotated_videos_dir = recording_folder / ANNOTATED_VIDEOS_FOLDER_NAME

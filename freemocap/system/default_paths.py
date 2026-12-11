@@ -48,21 +48,27 @@ def os_independent_home_dir() -> str:
 
 def electron_config_base_folder() -> str | None:
     if sys.platform == "win32":
-        config_dir = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+        config_dir = Path(
+            os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")
+        )
     elif sys.platform == "darwin":
         config_dir = Path.home() / "Library" / "Application Support"
     else:
         config_dir = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
     config_path = config_dir / "freemocap" / "freemocap-config.json"
     try:
-        stored = json.loads(config_path.read_text(encoding="utf-8")).get("baseDataFolder")
+        stored = json.loads(config_path.read_text(encoding="utf-8")).get(
+            "baseDataFolder"
+        )
     except (OSError, ValueError, AttributeError):
         return None
     return stored if isinstance(stored, str) and stored.strip() else None
 
 
 def get_default_freemocap_base_folder_path() -> str:
-    override = os.environ.get(FREEMOCAP_BASE_FOLDER_ENV_VAR) or electron_config_base_folder()
+    override = (
+        os.environ.get(FREEMOCAP_BASE_FOLDER_ENV_VAR) or electron_config_base_folder()
+    )
     if override:
         return str(Path(override))
     return str(Path(os_independent_home_dir()) / DEFAULT_FREEMOCAP_BASE_FOLDER_NAME)

@@ -16,11 +16,21 @@ from freemocap.core.pipeline.pipeline_stage_timer import PipelineStageTimer
 import numpy as np
 
 from freemocap.core.tasks.calibration.shared.calibration_result import CalibrationResult
-from freemocap.core.tasks.calibration.shared.calibration_paths import get_last_successful_calibration_toml_path
-from freemocap.core.tasks.calibration.shared.camera_id_resolution import resolve_camera_id_or_raise
-from freemocap.core.tasks.triangulation.helpers.angulation_result import AngulationResult
-from freemocap.core.tasks.triangulation.helpers.project_single_camera import project_2d_observation_to_3d
-from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
+from freemocap.core.tasks.calibration.shared.calibration_paths import (
+    get_last_successful_calibration_toml_path,
+)
+from freemocap.core.tasks.calibration.shared.camera_id_resolution import (
+    resolve_camera_id_or_raise,
+)
+from freemocap.core.tasks.triangulation.helpers.angulation_result import (
+    AngulationResult,
+)
+from freemocap.core.tasks.triangulation.helpers.project_single_camera import (
+    project_2d_observation_to_3d,
+)
+from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+    TriangulationConfig,
+)
 from freemocap.core.tasks.triangulation.triangulator import Triangulator
 
 # NOTE: this module uses `from __future__ import annotations`, so beartype
@@ -47,7 +57,7 @@ def _strip_stage_prefix(name: str) -> str:
     Names without a dot are returned unchanged.
     """
     dot = name.find(".")
-    return name[dot + 1:] if dot != -1 else name
+    return name[dot + 1 :] if dot != -1 else name
 
 
 class CalibrationStateTracker:
@@ -90,7 +100,9 @@ class CalibrationStateTracker:
         # self._timer = PipelineStageTimer(name="CalibrationStateTracker")
 
     @classmethod
-    def create_and_try_load(cls, calibration_toml_path: Path | None = None) -> "CalibrationStateTracker":
+    def create_and_try_load(
+        cls, calibration_toml_path: Path | None = None
+    ) -> "CalibrationStateTracker":
         """Create a tracker and optimistically try to load a calibration.
 
         Args:
@@ -211,7 +223,9 @@ class CalibrationStateTracker:
             self._logged_all_reproj_bad = False
             return True
         except Exception as e:
-            logger.warning(f"Failed to load calibration from {path}: {e}", exc_info=True)
+            logger.warning(
+                f"Failed to load calibration from {path}: {e}", exc_info=True
+            )
             return False
 
     def try_angulate(
@@ -252,7 +266,9 @@ class CalibrationStateTracker:
 
             # Detect when the incoming camera set changes (rare: reconnect, etc.)
             # and clear the name-resolution cache so stale entries don't linger.
-            incoming_cam_ids: frozenset[str] = frozenset(frame_observations_by_camera.keys())
+            incoming_cam_ids: frozenset[str] = frozenset(
+                frame_observations_by_camera.keys()
+            )
             if incoming_cam_ids != self._last_incoming_cam_ids:
                 self._cam_id_name_cache.clear()
                 self._last_incoming_cam_ids = incoming_cam_ids
@@ -285,7 +301,8 @@ class CalibrationStateTracker:
             else:
                 sub_triangulator = Triangulator(
                     cameras=[
-                        cam for cam in self._triangulator.cameras
+                        cam
+                        for cam in self._triangulator.cameras
                         if cam.id in matched_obs_by_cam
                     ]
                 )
@@ -303,8 +320,12 @@ class CalibrationStateTracker:
 
             _t0 = time.perf_counter()
             stacked = np.stack(
-                [np.ascontiguousarray(obs.to_keypoints().xyz[:, :2], dtype=np.float64)
-                 for obs in ordered_obs]
+                [
+                    np.ascontiguousarray(
+                        obs.to_keypoints().xyz[:, :2], dtype=np.float64
+                    )
+                    for obs in ordered_obs
+                ]
             )
             point_names_seq: tuple[str, ...] = canonical_names
             # Filter to points visible in ≥2 cameras
@@ -333,7 +354,7 @@ class CalibrationStateTracker:
                 config=triangulation_config,
             )
             points_3d = triangulation_result.points_3d  # (n_points, 3)
-#             self._timer.record("triangulate", (time.perf_counter() - _t0) * 1e3)
+            #             self._timer.record("triangulate", (time.perf_counter() - _t0) * 1e3)
 
             # Reprojection error gate (in pixels, mean across valid cameras)
             _t0 = time.perf_counter()
@@ -356,7 +377,7 @@ class CalibrationStateTracker:
                         f"Try re-running calibration or increasing max_reprojection_error_px in filter settings."
                     )
                 points_3d[bad_mask] = np.nan
-#             self._timer.record("mean_reproj_error", (time.perf_counter() - _t0) * 1e3)
+            #             self._timer.record("mean_reproj_error", (time.perf_counter() - _t0) * 1e3)
 
             # Build result, excluding NaN points. Strip the stage prefix that
             # to_keypoints() adds (e.g. "body.nose" → "nose") so downstream code
@@ -371,8 +392,8 @@ class CalibrationStateTracker:
                     stripped = _strip_stage_prefix(name)
                     points[stripped] = points_3d[i]
                     errors_px[stripped] = float(mean_reproj_error[i])
-#             self._timer.record("result_dict", (time.perf_counter() - _t0) * 1e3)
-#             self._timer.maybe_report()
+            #             self._timer.record("result_dict", (time.perf_counter() - _t0) * 1e3)
+            #             self._timer.maybe_report()
 
             # Triangulation succeeded — reset failure counter
             self._consecutive_failure_count = 0

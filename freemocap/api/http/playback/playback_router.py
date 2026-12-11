@@ -13,6 +13,7 @@ Endpoints:
   GET  /playback/{recording_id}/timestamps               — timestamps for all videos
   GET  /playback/{recording_id}/videos/{video_id}/timestamps — timestamps for one video
 """
+
 import csv
 import logging
 from pathlib import Path
@@ -38,7 +39,9 @@ from freemocap.system.default_paths import (
     get_default_freemocap_recordings_path,
 )
 
-_VIEWER_HTML = Path(__file__).parent.parent.parent.parent / "core" / "viz" / "parquet_viewer.html"
+_VIEWER_HTML = (
+    Path(__file__).parent.parent.parent.parent / "core" / "viz" / "parquet_viewer.html"
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +54,7 @@ TIMESTAMP_EXTENSIONS = {".csv"}
 # ---------------------------------------------------------------------------
 # Response models
 # ---------------------------------------------------------------------------
+
 
 class VideoInfo(BaseModel):
     video_id: str
@@ -82,6 +86,7 @@ class RecordingStatusSummary(BaseModel):
 
 class RecordingBundle(BaseModel):
     """All playback metadata for a recording in a single response."""
+
     recording_id: str
     recording_fps: Optional[float] = None
     total_frames: Optional[int] = None
@@ -110,6 +115,7 @@ class RecordingListEntry(BaseModel):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _resolve_recording_path(
     recording_id: str,
@@ -161,10 +167,18 @@ def _find_video_folder(recording_path: Path) -> Path:
     """
     synced = recording_path / "synchronized_videos"
     if synced.is_dir():
-        if any(p.suffix.lower() in VIDEO_EXTENSIONS for p in synced.iterdir() if p.is_file()):
+        if any(
+            p.suffix.lower() in VIDEO_EXTENSIONS
+            for p in synced.iterdir()
+            if p.is_file()
+        ):
             return synced
 
-    if any(p.suffix.lower() in VIDEO_EXTENSIONS for p in recording_path.iterdir() if p.is_file()):
+    if any(
+        p.suffix.lower() in VIDEO_EXTENSIONS
+        for p in recording_path.iterdir()
+        if p.is_file()
+    ):
         return recording_path
 
     raise FileNotFoundError(
@@ -187,7 +201,8 @@ def _validate_video_source(
       - videos: list of VideoInfo for the folder (empty if unavailable)
     """
     folder_name = (
-        ANNOTATED_VIDEOS_FOLDER_NAME if source_name == "annotated"
+        ANNOTATED_VIDEOS_FOLDER_NAME
+        if source_name == "annotated"
         else SYNCHRONIZED_VIDEOS_FOLDER_NAME
     )
     folder = recording_path / folder_name
@@ -196,7 +211,8 @@ def _validate_video_source(
         return VideoSourceInfo(available=False, valid=False, video_count=0)
 
     video_paths = sorted(
-        p for p in folder.iterdir()
+        p
+        for p in folder.iterdir()
         if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
     )
     if not video_paths:
@@ -209,6 +225,7 @@ def _validate_video_source(
         from freemocap.core.pipeline.posthoc.video_group_helper import (
             VideoGroupHelper,
         )
+
         VideoGroupHelper.from_video_folder_path(folder)
         valid = True
     except Exception:
@@ -304,7 +321,10 @@ def _get_recording_stats(
                     timestamp_col = None
                     for i, col_name in enumerate(header):
                         col_lower = col_name.strip().lower()
-                        if any(kw in col_lower for kw in ["timestamp", "time", "elapsed", "seconds"]):
+                        if any(
+                            kw in col_lower
+                            for kw in ["timestamp", "time", "elapsed", "seconds"]
+                        ):
                             timestamp_col = i
                             break
 
@@ -341,8 +361,10 @@ def _get_recording_stats(
     )
     try:
         import cv2
+
         video_files = sorted(
-            p for p in video_folder.iterdir()
+            p
+            for p in video_folder.iterdir()
             if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
         )
         if video_files:
@@ -376,13 +398,16 @@ def _get_created_timestamp(recording_path: Path) -> str | None:
     try:
         stat = recording_path.stat()
         from datetime import datetime
+
         created = datetime.fromtimestamp(stat.st_mtime)
         return created.isoformat(timespec="seconds")
     except OSError:
         return None
 
 
-def _read_timestamp_values_for_video(recording_path: Path, video_id: str) -> list[float] | None:
+def _read_timestamp_values_for_video(
+    recording_path: Path, video_id: str
+) -> list[float] | None:
     """Read the timestamp CSV for a video and return the list of float timestamps.
 
     Returns None if no matching CSV can be found or parsed.
@@ -413,7 +438,10 @@ def _read_timestamp_values_for_video(recording_path: Path, video_id: str) -> lis
                     timestamp_col: int | None = None
                     for i, col_name in enumerate(header):
                         col_lower = col_name.strip().lower()
-                        if any(kw in col_lower for kw in ["timestamp", "time", "elapsed", "seconds"]):
+                        if any(
+                            kw in col_lower
+                            for kw in ["timestamp", "time", "elapsed", "seconds"]
+                        ):
                             timestamp_col = i
                             break
 
@@ -434,14 +462,21 @@ def _read_timestamp_values_for_video(recording_path: Path, video_id: str) -> lis
 # Endpoints
 # ---------------------------------------------------------------------------
 
-@playback_router.get("/viewer", summary="Parquet skeleton viewer (HTML)", include_in_schema=False)
+
+@playback_router.get(
+    "/viewer", summary="Parquet skeleton viewer (HTML)", include_in_schema=False
+)
 def parquet_viewer() -> FileResponse:
     if not _VIEWER_HTML.is_file():
-        raise HTTPException(status_code=404, detail=f"Viewer HTML not found: {_VIEWER_HTML}")
+        raise HTTPException(
+            status_code=404, detail=f"Viewer HTML not found: {_VIEWER_HTML}"
+        )
     return FileResponse(str(_VIEWER_HTML), media_type="text/html")
 
 
-@playback_router.get("/parquet", summary="Serve a parquet file by absolute path", include_in_schema=False)
+@playback_router.get(
+    "/parquet", summary="Serve a parquet file by absolute path", include_in_schema=False
+)
 def serve_parquet(
     path: str = Query(..., description="Absolute path to the .parquet file"),
 ) -> FileResponse:
@@ -473,13 +508,16 @@ def list_recordings(
         try:
             video_folder = _find_video_folder(child)
             video_count = sum(
-                1 for p in video_folder.iterdir()
+                1
+                for p in video_folder.iterdir()
                 if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
             )
             if video_count > 0:
                 total_size = _get_total_size(video_folder)
                 created_ts = _get_created_timestamp(child)
-                stats = _get_recording_stats(child, video_folder, use_cv2_fallback=False)
+                stats = _get_recording_stats(
+                    child, video_folder, use_cv2_fallback=False
+                )
                 status = compute_recording_status(child)
                 layout_validation = RecordingStructure(
                     base_directory=child.parent,
@@ -487,26 +525,28 @@ def list_recordings(
                 ).validate_layout()
 
                 stages_complete = sum(1 for s in status.stages if s.complete)
-                entries.append(RecordingListEntry(
-                    name=child.name,
-                    path=str(child),
-                    video_count=video_count,
-                    total_size_bytes=total_size,
-                    created_timestamp=created_ts,
-                    total_frames=stats.get("total_frames"),
-                    duration_seconds=stats.get("duration_seconds"),
-                    fps=stats.get("fps"),
-                    status_summary=RecordingStatusSummary(
-                        blender_export_ready=status.blender_export_ready,
-                        has_blend_file=status.has_blend_file,
-                        has_annotated_videos=status.has_annotated_videos,
-                        has_calibration_toml=status.has_calibration_toml,
-                        stages_complete=stages_complete,
-                        stages_total=len(status.stages),
-                    ),
-                    status=status,
-                    layout_validation=layout_validation,
-                ))
+                entries.append(
+                    RecordingListEntry(
+                        name=child.name,
+                        path=str(child),
+                        video_count=video_count,
+                        total_size_bytes=total_size,
+                        created_timestamp=created_ts,
+                        total_frames=stats.get("total_frames"),
+                        duration_seconds=stats.get("duration_seconds"),
+                        fps=stats.get("fps"),
+                        status_summary=RecordingStatusSummary(
+                            blender_export_ready=status.blender_export_ready,
+                            has_blend_file=status.has_blend_file,
+                            has_annotated_videos=status.has_annotated_videos,
+                            has_calibration_toml=status.has_calibration_toml,
+                            stages_complete=stages_complete,
+                            stages_total=len(status.stages),
+                        ),
+                        status=status,
+                        layout_validation=layout_validation,
+                    )
+                )
         except (FileNotFoundError, PermissionError):
             continue
 
@@ -542,8 +582,12 @@ def list_videos(
 ) -> VideoSourcesResponse:
     recording_path = _resolve_recording_path(recording_id, recording_parent_directory)
 
-    annotated = _validate_video_source(recording_path, "annotated", recording_id, recording_parent_directory)
-    synchronized = _validate_video_source(recording_path, "synchronized", recording_id, recording_parent_directory)
+    annotated = _validate_video_source(
+        recording_path, "annotated", recording_id, recording_parent_directory
+    )
+    synchronized = _validate_video_source(
+        recording_path, "synchronized", recording_id, recording_parent_directory
+    )
 
     # Fall back to recording root for layouts where videos live directly in the
     # recording folder (not in synchronized_videos/ or annotated_videos/).
@@ -579,7 +623,9 @@ def list_videos(
                 return VideoSourcesResponse(
                     preferred_source="synchronized",
                     sources={
-                        "annotated": VideoSourceInfo(available=False, valid=False, video_count=0),
+                        "annotated": VideoSourceInfo(
+                            available=False, valid=False, video_count=0
+                        ),
                         "synchronized": root_source,
                     },
                 )
@@ -592,9 +638,12 @@ def list_videos(
         )
 
     preferred = (
-        "annotated" if (annotated.available and annotated.valid)
-        else "synchronized" if (synchronized.available and synchronized.valid)
-        else "annotated" if annotated.available
+        "annotated"
+        if (annotated.available and annotated.valid)
+        else "synchronized"
+        if (synchronized.available and synchronized.valid)
+        else "annotated"
+        if annotated.available
         else "synchronized"
     )
 
@@ -616,7 +665,8 @@ def list_videos(
 def _resolve_video_source_folder(recording_path: Path, source: str) -> Path:
     """Resolve the folder for a named video source."""
     folder_name = (
-        ANNOTATED_VIDEOS_FOLDER_NAME if source == "annotated"
+        ANNOTATED_VIDEOS_FOLDER_NAME
+        if source == "annotated"
         else SYNCHRONIZED_VIDEOS_FOLDER_NAME
     )
     folder = recording_path / folder_name
@@ -656,11 +706,16 @@ def stream_video(
 
     videos = _discover_videos(video_folder)
     if video_id not in videos:
-        raise HTTPException(status_code=404, detail=f"Video '{video_id}' not found in recording '{recording_id}'")
+        raise HTTPException(
+            status_code=404,
+            detail=f"Video '{video_id}' not found in recording '{recording_id}'",
+        )
 
     video_path = videos[video_id]
     if not video_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Video file no longer exists: {video_path}")
+        raise HTTPException(
+            status_code=404, detail=f"Video file no longer exists: {video_path}"
+        )
 
     suffix = video_path.suffix.lower()
     media_types = {
@@ -760,7 +815,9 @@ def get_recording_calibration(
         raw = toml_path.read_text(encoding="utf-8")
         parsed = toml.loads(raw)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to parse calibration TOML: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Failed to parse calibration TOML: {e}"
+        )
 
     mtime_ms = toml_path.stat().st_mtime * 1000
 
@@ -770,17 +827,19 @@ def get_recording_calibration(
             continue
         if "world_position" not in val or "world_orientation" not in val:
             continue
-        cameras.append({
-            "id": key,
-            "name": str(val.get("name", key)),
-            "size": val.get("size"),
-            "matrix": val.get("matrix"),
-            "distortions": val.get("distortions"),
-            "rotation": val.get("rotation"),
-            "translation": val.get("translation"),
-            "world_orientation": val["world_orientation"],
-            "world_position": val["world_position"],
-        })
+        cameras.append(
+            {
+                "id": key,
+                "name": str(val.get("name", key)),
+                "size": val.get("size"),
+                "matrix": val.get("matrix"),
+                "distortions": val.get("distortions"),
+                "rotation": val.get("rotation"),
+                "translation": val.get("translation"),
+                "world_orientation": val["world_orientation"],
+                "world_position": val["world_position"],
+            }
+        )
 
     return {
         "path": str(toml_path),
@@ -814,7 +873,9 @@ def get_tracker_schema(
     recording_path = _resolve_recording_path(recording_id, recording_parent_directory)
     schema_path = recording_path / "tracker_schema.json"
     if not schema_path.is_file():
-        logger.warning(f"No tracker_schema.json in {recording_path}, returning fallback")
+        logger.warning(
+            f"No tracker_schema.json in {recording_path}, returning fallback"
+        )
         return {
             "name": "fallback",
             "tracker_type": "unknown",
@@ -916,6 +977,7 @@ def get_video_timestamps(
 # Bundle endpoint — single call for all playback metadata
 # ---------------------------------------------------------------------------
 
+
 @playback_router.get(
     "/{recording_id}/bundle",
     summary="All playback metadata for a recording in a single response",
@@ -937,8 +999,12 @@ def get_recording_bundle(
     recording_path = _resolve_recording_path(recording_id, recording_parent_directory)
 
     # --- videos ---
-    annotated = _validate_video_source(recording_path, "annotated", recording_id, recording_parent_directory)
-    synchronized = _validate_video_source(recording_path, "synchronized", recording_id, recording_parent_directory)
+    annotated = _validate_video_source(
+        recording_path, "annotated", recording_id, recording_parent_directory
+    )
+    synchronized = _validate_video_source(
+        recording_path, "synchronized", recording_id, recording_parent_directory
+    )
 
     if not annotated.available and not synchronized.available:
         try:
@@ -968,7 +1034,9 @@ def get_recording_bundle(
                 videos_response = VideoSourcesResponse(
                     preferred_source="synchronized",
                     sources={
-                        "annotated": VideoSourceInfo(available=False, valid=False, video_count=0),
+                        "annotated": VideoSourceInfo(
+                            available=False, valid=False, video_count=0
+                        ),
                         "synchronized": root_source,
                     },
                 )
@@ -984,9 +1052,12 @@ def get_recording_bundle(
             )
     else:
         preferred = (
-            "annotated" if (annotated.available and annotated.valid)
-            else "synchronized" if (synchronized.available and synchronized.valid)
-            else "annotated" if annotated.available
+            "annotated"
+            if (annotated.available and annotated.valid)
+            else "synchronized"
+            if (synchronized.available and synchronized.valid)
+            else "annotated"
+            if annotated.available
             else "synchronized"
         )
         videos_response = VideoSourcesResponse(
@@ -1005,7 +1076,9 @@ def get_recording_bundle(
         all_timestamps: dict[str, list[float]] = {}
         warnings: list[str] = []
         for vid_id in _discover_videos(stats_video_folder):
-            ts_values = _read_timestamp_values_for_video(recording_path, video_id=vid_id)
+            ts_values = _read_timestamp_values_for_video(
+                recording_path, video_id=vid_id
+            )
             if ts_values is not None:
                 all_timestamps[vid_id] = ts_values
             else:
@@ -1028,17 +1101,19 @@ def get_recording_bundle(
                     continue
                 if "world_position" not in val or "world_orientation" not in val:
                     continue
-                cameras.append({
-                    "id": key,
-                    "name": str(val.get("name", key)),
-                    "size": val.get("size"),
-                    "matrix": val.get("matrix"),
-                    "distortions": val.get("distortions"),
-                    "rotation": val.get("rotation"),
-                    "translation": val.get("translation"),
-                    "world_orientation": val["world_orientation"],
-                    "world_position": val["world_position"],
-                })
+                cameras.append(
+                    {
+                        "id": key,
+                        "name": str(val.get("name", key)),
+                        "size": val.get("size"),
+                        "matrix": val.get("matrix"),
+                        "distortions": val.get("distortions"),
+                        "rotation": val.get("rotation"),
+                        "translation": val.get("translation"),
+                        "world_orientation": val["world_orientation"],
+                        "world_position": val["world_position"],
+                    }
+                )
             calibration_result = {
                 "path": str(toml_path),
                 "mtimeMs": mtime_ms,
@@ -1046,7 +1121,9 @@ def get_recording_bundle(
                 "metadata": parsed.get("metadata", None),
             }
         except Exception:
-            logger.warning(f"Failed to parse calibration TOML for '{recording_id}'", exc_info=True)
+            logger.warning(
+                f"Failed to parse calibration TOML for '{recording_id}'", exc_info=True
+            )
 
     # --- tracker schema ---
     schema_path = recording_path / "tracker_schema.json"

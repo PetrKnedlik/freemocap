@@ -13,6 +13,7 @@ This module:
   * Concatenates header + per-block (block_header + block_data) + footer into
     one contiguous bytearray ready for `websocket.send_bytes`.
 """
+
 from __future__ import annotations
 
 import logging
@@ -40,8 +41,8 @@ _WIRE_DTYPE: Dtype = Dtype.FLOAT32
 
 
 def _densify_3d(
-        sparse: dict[str, np.ndarray],
-        point_names: tuple[str, ...] | list[str],
+    sparse: dict[str, np.ndarray],
+    point_names: tuple[str, ...] | list[str],
 ) -> np.ndarray:
     """Build an (N, 4) [x, y, z, visibility] array in canonical point-name order.
 
@@ -68,13 +69,13 @@ def _densify_3d(
 
 
 def _build_block(
-        *,
-        kind: BlockKind,
-        tracker_id: str,
-        point_names: tuple[str, ...] | list[str],
-        sparse_arrays: dict[str, np.ndarray],
-        camera_id: str = "",
-        embed_names: bool = False,
+    *,
+    kind: BlockKind,
+    tracker_id: str,
+    point_names: tuple[str, ...] | list[str],
+    sparse_arrays: dict[str, np.ndarray],
+    camera_id: str = "",
+    embed_names: bool = False,
 ) -> bytes:
     dims = 3
     interleaved = _densify_3d(sparse_arrays, point_names)
@@ -91,12 +92,7 @@ def _build_block(
         # Pad the names blob so the float payload that follows lands on a 4-byte
         # boundary (zero-copy DataView → Float32Array path).
         pad = (4 - (names_len % 4)) % 4
-        data = (
-            np.uint32(names_len).tobytes()
-            + names_blob
-            + b"\0" * pad
-            + payload_bytes
-        )
+        data = np.uint32(names_len).tobytes() + names_blob + b"\0" * pad + payload_bytes
     else:
         data = payload_bytes
 
@@ -106,20 +102,22 @@ def _build_block(
     header["dtype_code"] = int(_WIRE_DTYPE)
     header["dims"] = dims
     header["camera_id"] = camera_id.encode("ascii", errors="ignore")[:CAMERA_ID_BYTES]
-    header["tracker_id"] = tracker_id.encode("ascii", errors="ignore")[:TRACKER_ID_BYTES]
+    header["tracker_id"] = tracker_id.encode("ascii", errors="ignore")[
+        :TRACKER_ID_BYTES
+    ]
     header["num_points"] = len(point_names)
     header["data_byte_length"] = len(data)
     return header.tobytes() + data
 
 
 def build_keypoints_payload(
-        *,
-        frame_number: int,
-        tracker_id: str,
-        point_names: tuple[str, ...] | list[str],
-        keypoints_arrays: dict[str, np.ndarray],
-        skeleton_arrays: dict[str, np.ndarray] | None = None,
-        embed_keypoint_names: bool = False,
+    *,
+    frame_number: int,
+    tracker_id: str,
+    point_names: tuple[str, ...] | list[str],
+    keypoints_arrays: dict[str, np.ndarray],
+    skeleton_arrays: dict[str, np.ndarray] | None = None,
+    embed_keypoint_names: bool = False,
 ) -> bytearray:
     """Serialize the per-frame 3D keypoints + skeleton into the binary wire format.
 
@@ -147,7 +145,8 @@ def build_keypoints_payload(
 
     # Charuco / Aruco 3D corners — no schema, so names travel in the block.
     calib_arrays = {
-        k: v for k, v in keypoints_arrays.items()
+        k: v
+        for k, v in keypoints_arrays.items()
         if k.startswith("CharucoCorner-") or k.startswith("ArucoMarkerCorner-")
     }
     if calib_arrays:
@@ -188,21 +187,17 @@ def build_keypoints_payload(
     footer["frame_number"] = int(frame_number)
     footer["num_blocks"] = num_blocks
 
-    total_size = (
-        PAYLOAD_HEADER_SIZE
-        + sum(len(b) for b in blocks)
-        + PAYLOAD_FOOTER_SIZE
-    )
+    total_size = PAYLOAD_HEADER_SIZE + sum(len(b) for b in blocks) + PAYLOAD_FOOTER_SIZE
     out = bytearray(total_size)
     offset = 0
     header_bytes = header.tobytes()
-    out[offset:offset + len(header_bytes)] = header_bytes
+    out[offset : offset + len(header_bytes)] = header_bytes
     offset += len(header_bytes)
     for b in blocks:
-        out[offset:offset + len(b)] = b
+        out[offset : offset + len(b)] = b
         offset += len(b)
     footer_bytes = footer.tobytes()
-    out[offset:offset + len(footer_bytes)] = footer_bytes
+    out[offset : offset + len(footer_bytes)] = footer_bytes
     offset += len(footer_bytes)
     assert offset == total_size, (offset, total_size)
     return out

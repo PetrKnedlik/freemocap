@@ -20,7 +20,9 @@ from skellycam.core.types.type_overloads import CameraIdString
 logger = logging.getLogger(__name__)
 
 
-def build_transformation_matrix(rvec: NDArray[np.float64], tvec: NDArray[np.float64]) -> NDArray[np.float64]:
+def build_transformation_matrix(
+    rvec: NDArray[np.float64], tvec: NDArray[np.float64]
+) -> NDArray[np.float64]:
     """Build a 4x4 rigid transformation matrix from a Rodrigues rotation vector and translation.
 
     Args:
@@ -39,7 +41,9 @@ def build_transformation_matrix(rvec: NDArray[np.float64], tvec: NDArray[np.floa
     return M
 
 
-def get_rtvec(M: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+def get_rtvec(
+    M: NDArray[np.float64],
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Extract Rodrigues rotation vector and translation from a 4x4 transform.
 
     Args:
@@ -53,7 +57,9 @@ def get_rtvec(M: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.f
     return rvec.ravel(), tvec.ravel()
 
 
-def select_matrices_robust(matrices: list[NDArray[np.float64]]) -> list[NDArray[np.float64]]:
+def select_matrices_robust(
+    matrices: list[NDArray[np.float64]],
+) -> list[NDArray[np.float64]]:
     """Cluster 4x4 transformation matrices and return those in the largest cluster.
 
     Uses Ward hierarchical clustering on concatenated (rvec, tvec) features.
@@ -111,7 +117,9 @@ def mean_transform(matrices: list[NDArray[np.float64]]) -> NDArray[np.float64]:
         tvec = M[:3, 3]
 
         if rvec.shape != (3,) or tvec.shape != (3,):
-            raise ValueError(f"Matrix {i}: invalid rvec shape {rvec.shape} or tvec shape {tvec.shape}")
+            raise ValueError(
+                f"Matrix {i}: invalid rvec shape {rvec.shape} or tvec shape {tvec.shape}"
+            )
 
         rvecs.append(rvec)
         tvecs.append(tvec)
@@ -187,7 +195,9 @@ def mean_transform_robust(
     return current
 
 
-def robust_average_transforms(transforms: list[NDArray[np.float64]]) -> NDArray[np.float64]:
+def robust_average_transforms(
+    transforms: list[NDArray[np.float64]],
+) -> NDArray[np.float64]:
     """Full robust averaging pipeline for a list of 4x4 transforms.
 
     Clusters to remove outliers, computes initial mean, then progressively
@@ -219,7 +229,9 @@ def robust_average_transforms(transforms: list[NDArray[np.float64]]) -> NDArray[
 
         diff = np.max(np.abs(refined - current))
         if diff > 10.0:
-            logger.warning(f"Large transform change ({diff:.2f}) at threshold {threshold}, stopping refinement")
+            logger.warning(
+                f"Large transform change ({diff:.2f}) at threshold {threshold}, stopping refinement"
+            )
             break
 
         current = refined
@@ -230,7 +242,7 @@ def robust_average_transforms(transforms: list[NDArray[np.float64]]) -> NDArray[
 def build_maximum_spanning_tree(
     connection_counts: dict[tuple[CameraIdString, CameraIdString], int],
     n_nodes: int,
-    node_ids: list[str] ,
+    node_ids: list[str],
 ) -> dict[CameraIdString, list[CameraIdString]]:
     """Build a maximum spanning tree from weighted edges via greedy Kruskal.
 
@@ -246,7 +258,6 @@ def build_maximum_spanning_tree(
     Raises:
         ValueError: If the graph cannot be connected.
     """
-
 
     components = {node_id: node_id for node_id in node_ids}
     edges = set(connection_counts.items())
@@ -281,7 +292,7 @@ def build_maximum_spanning_tree(
 
 def find_spanning_tree_pairs(
     graph: dict[CameraIdString, list[CameraIdString]],
-    root: CameraIdString|None = None,
+    root: CameraIdString | None = None,
 ) -> list[tuple[CameraIdString, CameraIdString]]:
     """BFS from root to produce (parent, child) pairs for the spanning tree.
 

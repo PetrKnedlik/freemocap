@@ -54,10 +54,10 @@ class CameraExtrinsics(BaseModel, TomlMixin):
 
     @classmethod
     def from_rodrigues(
-            cls,
-            *,
-            rvec: NDArray[np.float64],
-            tvec: NDArray[np.float64],
+        cls,
+        *,
+        rvec: NDArray[np.float64],
+        tvec: NDArray[np.float64],
     ) -> "CameraExtrinsics":
         """Construct from Rodrigues rotation vector + translation."""
         rmat, _ = cv2.Rodrigues(np.asarray(rvec, dtype=np.float64).ravel())

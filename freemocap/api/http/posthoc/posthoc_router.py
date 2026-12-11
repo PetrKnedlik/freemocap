@@ -14,7 +14,9 @@ async def stop_pipeline(pipeline_id: str) -> dict:
     """Stop a single posthoc pipeline by ID."""
     found = get_freemocap_app().stop_posthoc_pipeline(pipeline_id)
     if not found:
-        raise HTTPException(status_code=404, detail=f"Pipeline '{pipeline_id}' not found")
+        raise HTTPException(
+            status_code=404, detail=f"Pipeline '{pipeline_id}' not found"
+        )
     return {"success": True, "pipeline_id": pipeline_id}
 
 

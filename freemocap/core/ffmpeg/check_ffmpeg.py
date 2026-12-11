@@ -31,7 +31,11 @@ def check_ffmpeg_available() -> FfmpegAvailability:
             message=f"Found ffmpeg at: {ffmpeg_path}",
         )
 
-    missing = [name for name, path in (("ffmpeg", ffmpeg_path), ("ffprobe", ffprobe_path)) if not path]
+    missing = [
+        name
+        for name, path in (("ffmpeg", ffmpeg_path), ("ffprobe", ffprobe_path))
+        if not path
+    ]
     message = f"Could not find {' and '.join(missing)} on your system PATH - install ffmpeg to enable video synchronization"
     logger.warning(message)
     return FfmpegAvailability(

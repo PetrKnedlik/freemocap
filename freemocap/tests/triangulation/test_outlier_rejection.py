@@ -5,6 +5,7 @@ Covers:
   - triangulate_with_outlier_rejection actually rejects a corrupt camera
   - Triangulator.triangulate dispatches across dict / 3D-array / 4D-array inputs
 """
+
 import numpy as np
 
 from freemocap.core.tasks.calibration.shared.camera_intrinsics import CameraIntrinsics
@@ -13,9 +14,15 @@ from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
 from freemocap.core.tasks.triangulation.helpers.outlier_rejection import (
     triangulate_with_outlier_rejection,
 )
-from freemocap.core.tasks.triangulation.helpers.triangulate_simple import triangulate_simple
-from freemocap.core.tasks.triangulation.helpers.project_point_to_camera import project_point_to_camera
-from freemocap.core.tasks.triangulation.helpers.triangulation_config import TriangulationConfig
+from freemocap.core.tasks.triangulation.helpers.triangulate_simple import (
+    triangulate_simple,
+)
+from freemocap.core.tasks.triangulation.helpers.project_point_to_camera import (
+    project_point_to_camera,
+)
+from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
+    TriangulationConfig,
+)
 from freemocap.core.tasks.triangulation.triangulator import Triangulator
 
 
@@ -75,10 +82,15 @@ def _make_synthetic_extrinsics() -> tuple[np.ndarray, list[CameraModel]]:
     return extrinsics_mats, cameras
 
 
-def _project_normalized(point_3d: np.ndarray, extrinsics_mats: np.ndarray) -> np.ndarray:
+def _project_normalized(
+    point_3d: np.ndarray, extrinsics_mats: np.ndarray
+) -> np.ndarray:
     """Project a single 3D point through each camera's [R|t] -> normalized 2D."""
     return np.array(
-        [project_point_to_camera(point_3d=point_3d, extrinsics_mat=mat) for mat in extrinsics_mats]
+        [
+            project_point_to_camera(point_3d=point_3d, extrinsics_mat=mat)
+            for mat in extrinsics_mats
+        ]
     )
 
 
@@ -154,15 +166,21 @@ def test_triangulator_dispatch_across_input_shapes():
     pixel_obs = triangulator.project(points_3d=truth.reshape(1, 3))  # (n_cameras, 1, 2)
 
     # Build the three input shapes:
-    arr_3d = pixel_obs.reshape(triangulator.n_cameras, 1, 2)             # (n_cameras, n_points=1, 2)
-    arr_4d = pixel_obs.reshape(triangulator.n_cameras, 1, 1, 2)          # (n_cameras, n_frames=1, n_points=1, 2)
+    arr_3d = pixel_obs.reshape(
+        triangulator.n_cameras, 1, 2
+    )  # (n_cameras, n_points=1, 2)
+    arr_4d = pixel_obs.reshape(
+        triangulator.n_cameras, 1, 1, 2
+    )  # (n_cameras, n_frames=1, n_points=1, 2)
     dict_input = {
         cam.id: pixel_obs[i].reshape(1, 1, 2)  # (n_frames, n_points, 2)
         for i, cam in enumerate(triangulator.cameras)
     }
 
     cfg_off = TriangulationConfig(use_outlier_rejection=False)
-    cfg_on = TriangulationConfig(use_outlier_rejection=True, target_reprojection_error=1e-3)
+    cfg_on = TriangulationConfig(
+        use_outlier_rejection=True, target_reprojection_error=1e-3
+    )
 
     res_3d = triangulator.triangulate(data2d=arr_3d, config=cfg_off)
     res_4d = triangulator.triangulate(data2d=arr_4d, config=cfg_off)
@@ -177,4 +195,6 @@ def test_triangulator_dispatch_across_input_shapes():
     np.testing.assert_allclose(res_3d.points_3d.ravel(), truth, atol=1e-6)
     np.testing.assert_allclose(res_4d.points_3d.ravel(), truth, atol=1e-6)
     np.testing.assert_allclose(res_dict.points_3d.ravel(), truth, atol=1e-6)
-    np.testing.assert_allclose(res_or.points_3d.ravel(), res_3d.points_3d.ravel(), atol=1e-9)
+    np.testing.assert_allclose(
+        res_or.points_3d.ravel(), res_3d.points_3d.ravel(), atol=1e-9
+    )

@@ -15,7 +15,6 @@ def guess_blender_exe_path_from_path(base_path: Union[str, Path]) -> Optional[Pa
         return
 
     if blender_folder_paths:
-
         if len(blender_folder_paths) == 0:
             return None
 
@@ -28,7 +27,8 @@ def get_best_guess_of_blender_path():
     if platform.system() == "Windows":
         # check all lettered drives and the user's home directory
         paths_to_check = [
-            Path(f"{letter}:/Program Files/Blender Foundation") for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+            Path(f"{letter}:/Program Files/Blender Foundation")
+            for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         ]
 
         paths_to_check.append(Path.home() / "Blender Foundation")
@@ -49,7 +49,9 @@ def get_best_guess_of_blender_path():
         blender_app_path = Path("/Applications/Blender.app")
 
         if blender_app_path.exists():
-            logger.info(f"Mac machine detected - guessing that `blender` is installed at: {str(blender_app_path)}")
+            logger.info(
+                f"Mac machine detected - guessing that `blender` is installed at: {str(blender_app_path)}"
+            )
 
             blender_exe_path = blender_app_path / "Contents/MacOS/Blender"
             return str(blender_exe_path)
@@ -72,7 +74,9 @@ def get_best_guess_of_blender_path():
         for path in blender_path_list:
             blender_path = path / "blender"
             if blender_path.exists():
-                logger.info(f"Linux machine detected - guessing that `blender` is installed at: {str(blender_path)}")
+                logger.info(
+                    f"Linux machine detected - guessing that `blender` is installed at: {str(blender_path)}"
+                )
 
                 return str(blender_path)
 

@@ -1,4 +1,5 @@
 """Single-threaded lockstep driver for the realtime pipeline."""
+
 import logging
 import queue
 import time
@@ -51,7 +52,10 @@ def drive_realtime_lockstep(
                 msg = sub.get(timeout=0.2)
             except queue.Empty:
                 continue
-            if isinstance(msg, AggregationNodeOutputMessage) and msg.frame_number >= frame_index:
+            if (
+                isinstance(msg, AggregationNodeOutputMessage)
+                and msg.frame_number >= frame_index
+            ):
                 got = msg
                 break
         if got is None:

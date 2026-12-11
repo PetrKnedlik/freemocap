@@ -1,4 +1,5 @@
 """E2E: realtime pipeline driven by a mock camera group feeding the test videos."""
+
 import logging
 import multiprocessing
 import time
@@ -7,14 +8,20 @@ import pytest
 from skellycam.core.ipc.process_management.managed_worker import WorkerMode
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellytracker.core import DetectionStageConfig, TrackerConfig
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoDetectorConfig
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoDetectorConfig,
+)
 
 from freemocap.core.pipeline.realtime.camera_node_config import CameraNodeConfig
 from freemocap.core.pipeline.realtime.realtime_aggregator_node_config import (
     RealtimeAggregatorNodeConfig,
 )
-from freemocap.core.pipeline.realtime.realtime_pipeline_config import RealtimePipelineConfig
-from freemocap.core.pipeline.realtime.realtime_pipeline_manager import RealtimePipelineManager
+from freemocap.core.pipeline.realtime.realtime_pipeline_config import (
+    RealtimePipelineConfig,
+)
+from freemocap.core.pipeline.realtime.realtime_pipeline_manager import (
+    RealtimePipelineManager,
+)
 
 from freemocap.core.kinematics.segment_lengths import (
     build_segment_length_report,
@@ -28,7 +35,9 @@ logger = logging.getLogger(__name__)
 
 
 def _assert_realtime_human_shaped_and_matches_posthoc(outputs, request) -> None:
-    logger.info("Building segment-length report from raw realtime triangulation output...")
+    logger.info(
+        "Building segment-length report from raw realtime triangulation output..."
+    )
     realtime_report = build_segment_length_report(
         positions_from_aggregation_outputs(outputs)
     )
@@ -44,13 +53,18 @@ def _assert_realtime_human_shaped_and_matches_posthoc(outputs, request) -> None:
 
     assert not shape_violations, (
         "Realtime raw reconstruction is not human-shaped:\n  - "
-        + "\n  - ".join(shape_violations) + "\n" + realtime_report.summary()
+        + "\n  - ".join(shape_violations)
+        + "\n"
+        + realtime_report.summary()
     )
 
     posthoc_report = request.getfixturevalue("posthoc_segment_report")
     logger.info("Checking realtime vs posthoc segment equivalence (threshold=25%)...")
     eq_violations = equivalence_violations(
-        realtime_report, posthoc_report, label_a="realtime", label_b="posthoc",
+        realtime_report,
+        posthoc_report,
+        label_a="realtime",
+        label_b="posthoc",
     )
 
     assessable_rt = realtime_report.assessable()
@@ -64,7 +78,9 @@ def _assert_realtime_human_shaped_and_matches_posthoc(outputs, request) -> None:
         )
 
     if eq_violations:
-        logger.warning(f"Realtime/posthoc equivalence violations ({len(eq_violations)}):")
+        logger.warning(
+            f"Realtime/posthoc equivalence violations ({len(eq_violations)}):"
+        )
         for v in eq_violations:
             logger.warning(f"  FAIL: {v}")
     else:
@@ -73,8 +89,10 @@ def _assert_realtime_human_shaped_and_matches_posthoc(outputs, request) -> None:
     assert not eq_violations, (
         "Realtime segment lengths differ from posthoc:\n  - "
         + "\n  - ".join(eq_violations)
-        + "\n[realtime] " + realtime_report.summary()
-        + "\n[posthoc]  " + posthoc_report.summary()
+        + "\n[realtime] "
+        + realtime_report.summary()
+        + "\n[posthoc]  "
+        + posthoc_report.summary()
     )
 
     # --- Rigidified skeleton: must be RIGID over time AND match posthoc ---
@@ -87,7 +105,9 @@ def _assert_realtime_human_shaped_and_matches_posthoc(outputs, request) -> None:
     )
     logger.info("[realtime skeleton] " + skeleton_report.summary())
 
-    skeleton_shape_violations = skeleton_report.human_shape_violations(check_rigidity=True)
+    skeleton_shape_violations = skeleton_report.human_shape_violations(
+        check_rigidity=True
+    )
     if skeleton_shape_violations:
         logger.warning(
             f"Rigidified-skeleton human-shape violations ({len(skeleton_shape_violations)}):"
@@ -98,17 +118,24 @@ def _assert_realtime_human_shaped_and_matches_posthoc(outputs, request) -> None:
         logger.info("Rigidified skeleton is human-shaped AND rigid — PASS")
     assert not skeleton_shape_violations, (
         "Rigidified realtime skeleton is not human-shaped / rigid:\n  - "
-        + "\n  - ".join(skeleton_shape_violations) + "\n" + skeleton_report.summary()
+        + "\n  - ".join(skeleton_shape_violations)
+        + "\n"
+        + skeleton_report.summary()
     )
 
     skeleton_eq_violations = equivalence_violations(
-        skeleton_report, posthoc_report, label_a="realtime-skeleton", label_b="posthoc",
+        skeleton_report,
+        posthoc_report,
+        label_a="realtime-skeleton",
+        label_b="posthoc",
     )
     assert not skeleton_eq_violations, (
         "Rigidified realtime skeleton segment lengths differ from posthoc:\n  - "
         + "\n  - ".join(skeleton_eq_violations)
-        + "\n[realtime skeleton] " + skeleton_report.summary()
-        + "\n[posthoc]  " + posthoc_report.summary()
+        + "\n[realtime skeleton] "
+        + skeleton_report.summary()
+        + "\n[posthoc]  "
+        + posthoc_report.summary()
     )
 
 
@@ -132,7 +159,8 @@ def _build_pipeline_config(mode: str, charuco_board) -> RealtimePipelineConfig:
                     )
                 ]
             )
-            if charuco_enabled else None
+            if charuco_enabled
+            else None
         ),
     )
     aggregator_config = RealtimeAggregatorNodeConfig(
@@ -157,7 +185,11 @@ def _build_pipeline_config(mode: str, charuco_board) -> RealtimePipelineConfig:
     ],
 )
 def test_realtime_pipeline_processes_test_data(
-    mode, per_frame_timeout, synchronized_videos_dir, charuco_board_7x5, calibration_toml_path,
+    mode,
+    per_frame_timeout,
+    synchronized_videos_dir,
+    charuco_board_7x5,
+    calibration_toml_path,
     request,
 ):
     logger.info(
@@ -199,7 +231,9 @@ def test_realtime_pipeline_processes_test_data(
             f"elapsed={elapsed:.1f}s  effective_fps={fps:.1f}"
         )
 
-        frames_with_keypoints = sum(1 for o in result.outputs if len(o.keypoints_arrays) > 0)
+        frames_with_keypoints = sum(
+            1 for o in result.outputs if len(o.keypoints_arrays) > 0
+        )
         logger.info(
             f"Frames with 3D keypoints: {frames_with_keypoints}/{result.frames_processed}"
         )
@@ -213,14 +247,18 @@ def test_realtime_pipeline_processes_test_data(
 
         if mode == "full":
             frames_with_skeleton = sum(1 for o in result.outputs if o.skeleton)
-            frames_with_com = sum(1 for o in result.outputs if o.center_of_mass_result is not None)
+            frames_with_com = sum(
+                1 for o in result.outputs if o.center_of_mass_result is not None
+            )
             logger.info(
                 f"Frames with fitted skeleton: {frames_with_skeleton}/{result.frames_processed}"
             )
             logger.info(
                 f"Frames with center-of-mass: {frames_with_com}/{result.frames_processed}"
             )
-            assert any(o.skeleton for o in result.outputs), "No fitted skeleton produced"
+            assert any(o.skeleton for o in result.outputs), (
+                "No fitted skeleton produced"
+            )
             assert any(o.center_of_mass_result is not None for o in result.outputs), (
                 "No center-of-mass result produced"
             )
@@ -237,13 +275,14 @@ def test_realtime_pipeline_processes_test_data(
 @pytest.mark.e2e
 @pytest.mark.slow
 def test_realtime_pipeline_on_sample_data(
-    sample_synchronized_videos_dir, charuco_board_7x5, calibration_toml_path,
+    sample_synchronized_videos_dir,
+    charuco_board_7x5,
+    calibration_toml_path,
     realtime_max_frames,
 ):
     """Exercise the realtime pipeline over the longer (non-downsampled) sample recording."""
     logger.info(
-        f"=== REALTIME SAMPLE-DATA TEST ===  "
-        f"max_frames={realtime_max_frames} (0=all)"
+        f"=== REALTIME SAMPLE-DATA TEST ===  max_frames={realtime_max_frames} (0=all)"
     )
     logger.info(f"Sample videos dir: {sample_synchronized_videos_dir}")
 
@@ -294,17 +333,26 @@ def test_realtime_pipeline_on_sample_data(
         )
         logger.info("[sample-data realtime] " + realtime_report.summary())
 
-        if len(realtime_report.assessable()) >= realtime_report.thresholds.min_assessable_segments:
+        if (
+            len(realtime_report.assessable())
+            >= realtime_report.thresholds.min_assessable_segments
+        ):
             violations = realtime_report.human_shape_violations(check_rigidity=False)
             if violations:
-                logger.warning(f"Sample-data human-shape violations ({len(violations)}):")
+                logger.warning(
+                    f"Sample-data human-shape violations ({len(violations)}):"
+                )
                 for v in violations:
                     logger.warning(f"  FAIL: {v}")
             else:
-                logger.info("Sample-data realtime reconstruction is human-shaped — PASS")
+                logger.info(
+                    "Sample-data realtime reconstruction is human-shaped — PASS"
+                )
             assert not violations, (
                 "Sample-data realtime reconstruction is not human-shaped:\n  - "
-                + "\n  - ".join(violations) + "\n" + realtime_report.summary()
+                + "\n  - ".join(violations)
+                + "\n"
+                + realtime_report.summary()
             )
         else:
             logger.warning(

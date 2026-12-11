@@ -6,6 +6,7 @@ observed child) but enforce its *length*, placing the child off the already-
 corrected parent. Stateful: carries the last-good direction per bone so a
 momentarily missing joint is gap-filled rather than collapsing.
 """
+
 import numpy as np
 import pytest
 
@@ -20,8 +21,8 @@ def test_enforces_exact_bone_lengths():
     rig = _chain()
     positions = {
         "root": np.array([0.0, 0.0, 0.0]),
-        "mid": np.array([0.0, 120.0, 0.0]),   # observed 120, enforce 100
-        "tip": np.array([0.0, 300.0, 0.0]),   # observed 180, enforce 80
+        "mid": np.array([0.0, 120.0, 0.0]),  # observed 120, enforce 100
+        "tip": np.array([0.0, 300.0, 0.0]),  # observed 180, enforce 80
     }
     out = rig.rigidify(positions, {"root->mid": 100.0, "mid->tip": 80.0})
     assert np.linalg.norm(out["mid"] - out["root"]) == pytest.approx(100.0)
@@ -57,8 +58,11 @@ def test_missing_child_gapfilled_from_last_direction():
     bl = {"root->mid": 100.0, "mid->tip": 80.0}
     # Frame 1 establishes the (0,1,0) direction for both bones.
     rig.rigidify(
-        {"root": np.array([0.0, 0.0, 0.0]), "mid": np.array([0.0, 120.0, 0.0]),
-         "tip": np.array([0.0, 200.0, 0.0])},
+        {
+            "root": np.array([0.0, 0.0, 0.0]),
+            "mid": np.array([0.0, 120.0, 0.0]),
+            "tip": np.array([0.0, 200.0, 0.0]),
+        },
         bl,
     )
     # Frame 2: mid + tip missing -> gap-filled from carried direction.
@@ -94,5 +98,7 @@ def test_branch_point_children_placed_independently():
 
 def test_returns_empty_when_root_missing():
     rig = _chain()
-    out = rig.rigidify({"mid": np.array([0.0, 120.0, 0.0])}, {"root->mid": 100.0, "mid->tip": 80.0})
+    out = rig.rigidify(
+        {"mid": np.array([0.0, 120.0, 0.0])}, {"root->mid": 100.0, "mid->tip": 80.0}
+    )
     assert out == {}

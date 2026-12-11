@@ -25,7 +25,8 @@ def get_available_execution_providers() -> AvailableExecutionProvidersResponse:
         available = [
             name
             for name, ep_name in _PROVIDER_EP_NAME.items()
-            if ep_name in installed and not (name == "coreml" and sys.platform != "darwin")
+            if ep_name in installed
+            and not (name == "coreml" and sys.platform != "darwin")
         ]
         return AvailableExecutionProvidersResponse(available=available)
     except Exception as e:

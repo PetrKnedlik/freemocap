@@ -10,7 +10,9 @@ from pathlib import Path
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
 from skellycam.core.types.type_overloads import CameraIdString
 from skellytracker.core.data_primitives.observation import Observation
-from skellytracker.core.detectors.keypoint_detectors.charuco import CharucoBoardDefinition
+from skellytracker.core.detectors.keypoint_detectors.charuco import (
+    CharucoBoardDefinition,
+)
 
 from freemocap.core.pipeline.posthoc.video_group_helper import VideoMetadata
 from freemocap.core.tasks.calibration.anipose_calibration.helpers.anipose_calibration_helpers import (
@@ -24,8 +26,12 @@ from freemocap.core.tasks.calibration.shared.camera_intrinsics import CameraIntr
 from freemocap.core.tasks.calibration.shared.camera_extrinsics import CameraExtrinsics
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
 from freemocap.core.tasks.calibration.shared.calibration_result import CalibrationResult
-from freemocap.core.tasks.calibration.charuco_board.charuco_observation_aggregator import CharucoObservationAggregator
-from freemocap.core.tasks.calibration.shared.groundplane_alignment import GroundPlaneResult
+from freemocap.core.tasks.calibration.charuco_board.charuco_observation_aggregator import (
+    CharucoObservationAggregator,
+)
+from freemocap.core.tasks.calibration.shared.groundplane_alignment import (
+    GroundPlaneResult,
+)
 from freemocap.core.tracking.observation_buffer import ObservationBuffer
 
 logger = logging.getLogger(__name__)
@@ -64,12 +70,16 @@ def run_anipose_calibration(
     charuco_observation_aggregator: CharucoObservationAggregator | None = None
     for charuco_observations_by_camera in charuco_observations_by_frame:
         if charuco_observation_aggregator is None:
-            charuco_observation_aggregator = CharucoObservationAggregator.from_charuco_observation_payload(
-                charuco_observations_by_camera=charuco_observations_by_camera,
-                anipose_camera_ordering=[cam.id for cam in cameras],
+            charuco_observation_aggregator = (
+                CharucoObservationAggregator.from_charuco_observation_payload(
+                    charuco_observations_by_camera=charuco_observations_by_camera,
+                    anipose_camera_ordering=[cam.id for cam in cameras],
+                )
             )
         else:
-            charuco_observation_aggregator.add_observations(charuco_observations_by_camera)
+            charuco_observation_aggregator.add_observations(
+                charuco_observations_by_camera
+            )
 
     if charuco_observation_aggregator is None:
         raise ValueError("No charuco observations were provided for calibration")
@@ -101,11 +111,13 @@ def run_anipose_calibration(
             for camera_id, buf in observation_buffers.items():
                 buf.add_observation(charuco_observations_by_camera[camera_id])
 
-        cameras, groundplane_success, ground_plane_result = set_charuco_board_as_groundplane(
-            observation_buffers=observation_buffers,
-            cameras=cameras,
-            board=board,
-            recording_folder_path=Path(recording_info.full_recording_path),
+        cameras, groundplane_success, ground_plane_result = (
+            set_charuco_board_as_groundplane(
+                observation_buffers=observation_buffers,
+                cameras=cameras,
+                board=board,
+                recording_folder_path=Path(recording_info.full_recording_path),
+            )
         )
         if groundplane_success.success:
             logger.info("Successfully set charuco board as groundplane")
