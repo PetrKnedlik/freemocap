@@ -1,29 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import SubactionHeader from "@/components/ui-components/SubactionHeader";
-import ToggleComponent from "@/components/ui-components/ToggleComponent";
 import ButtonSm from "@/components/ui-components/ButtonSm";
-import Checkbox from "@/components/ui-components/Checkbox";
-import NameDropdownSelector from "@/components/ui-components/NameDropdownSelector";
 import { useMocap } from "@/hooks/useMocap";
 import { useBlender } from "@/hooks/useBlender";
 import { useElectronIPC } from "@/services";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  blenderExportConfigUpdated,
-  selectMocapBlenderExportConfig,
-  BLENDER_MODEL_FORMATS,
-  ARMATURE_REST_POSES,
-  BlenderModelFormat,
-  BlenderExportConfig,
-} from "@/store/slices/mocap";
-import ValueSelector from "@/components/ui-components/ValueSelector";
-
-const FINGER_OPTIONS: { value: BlenderExportConfig["fingers"]; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "three", label: "Thumb+index+middle" },
-  { value: "none", label: "None" },
-];
-
 interface MOCAPBlenderSettingsProps {
   open: boolean;
   onClose: () => void;
@@ -35,24 +15,17 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
 
-  const dispatch = useAppDispatch();
-  const blenderExportConfig = useAppSelector(selectMocapBlenderExportConfig);
-
   const { mocapRecordingPath } = useMocap();
   const { api, isElectron } = useElectronIPC();
   const {
     effectiveBlenderExePath,
     isUsingManualBlenderPath,
-    exportToBlenderEnabled,
-    autoOpenBlendFile,
     isExporting,
     isDetecting,
     isOpening,
     lastBlendFilePath,
     redetectBlender,
     setBlenderExePath,
-    setExportToBlenderEnabled,
-    setAutoOpenBlendFile,
     triggerBlenderExport,
     triggerOpenInBlender,
   } = useBlender();
@@ -75,27 +48,6 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
   const handleOpenInBlender = (): void => {
     if (!mocapRecordingPath) return;
     void triggerOpenInBlender(mocapRecordingPath);
-  };
-
-  const handleModelFormatToggle = (
-    format: BlenderModelFormat,
-    checked: boolean,
-  ): void => {
-    const formats = checked
-      ? [...blenderExportConfig.formats, format]
-      : blenderExportConfig.formats.filter((f) => f !== format);
-    dispatch(blenderExportConfigUpdated({ formats }));
-  };
-
-  const restPoseLabel =
-    ARMATURE_REST_POSES.find((p) => p.value === blenderExportConfig.rest_pose)
-      ?.label ?? ARMATURE_REST_POSES[0].label;
-
-  const handleRestPoseChange = (label: string): void => {
-    const restPose = ARMATURE_REST_POSES.find((p) => p.label === label);
-    if (restPose) {
-      dispatch(blenderExportConfigUpdated({ rest_pose: restPose.value }));
-    }
   };
 
   const canExport =
@@ -188,102 +140,6 @@ const MOCAPBlenderSettings: React.FC<MOCAPBlenderSettingsProps> = ({
               ? "Auto-detected Blender"
               : "Click to browse for blender.exe"}
         </p>
-
-        {/* Toggles */}
-        <ToggleComponent
-          text="Export to Blender after mocap processing"
-          isToggled={exportToBlenderEnabled}
-          onToggle={setExportToBlenderEnabled}
-        />
-
-        <ToggleComponent
-          text="Auto-open .blend file in Blender when done"
-          isToggled={autoOpenBlendFile}
-          onToggle={setAutoOpenBlendFile}
-        />
-
-        <SubactionHeader text="3D Model Export" />
-
-        <div className="flex p-1 flex-row gap-1 items-center">
-          <span className="text sm">Formats</span>
-          {BLENDER_MODEL_FORMATS.map((format) => (
-            <Checkbox
-              key={format.value}
-              label={format.label}
-              checked={blenderExportConfig.formats.includes(format.value)}
-              onChange={(e) =>
-                handleModelFormatToggle(format.value, e.target.checked)
-              }
-            />
-          ))}
-        </div>
-
-        <SubactionHeader text="Armature" />
-
-        <div className="flex p-1 flex-row gap-1 items-center justify-content-space-between">
-          <span className="text sm">Rest Pose</span>
-          <NameDropdownSelector
-            options={ARMATURE_REST_POSES.map((pose) => pose.label)}
-            initialValue={restPoseLabel}
-            onChange={handleRestPoseChange}
-          />
-        </div>
-
-        <SubactionHeader text="Animation Cleanup (Experimental)" />
-
-        <ToggleComponent
-          text="Apply Foot Locking"
-          isToggled={blenderExportConfig.apply_foot_locking}
-          onToggle={(checked) =>
-            dispatch(blenderExportConfigUpdated({ apply_foot_locking: checked }))
-          }
-        />
-
-        <ToggleComponent
-          text="Limit Hand Markers Range of Motion"
-          isToggled={blenderExportConfig.limit_hand_markers_range_of_motion}
-          onToggle={(checked) =>
-            dispatch(
-              blenderExportConfigUpdated({
-                limit_hand_markers_range_of_motion: checked,
-              }),
-            )
-          }
-        />
-
-        <div className="flex p-1 flex-row gap-1 items-center justify-content-space-between">
-          <span className="text sm">Smoothing (Hz, 0 = off)</span>
-          <ValueSelector
-            value={blenderExportConfig.smoothing_hz}
-            min={0}
-            max={12}
-            step={0.5}
-            onChange={(v) => dispatch(blenderExportConfigUpdated({ smoothing_hz: v }))}
-          />
-        </div>
-
-        <div className="flex p-1 flex-row gap-1 items-center justify-content-space-between">
-          <span className="text sm">Key tolerance (° / cm, 0 = every frame)</span>
-          <ValueSelector
-            value={blenderExportConfig.key_tolerance}
-            min={0}
-            max={10}
-            step={0.5}
-            onChange={(v) => dispatch(blenderExportConfigUpdated({ key_tolerance: v }))}
-          />
-        </div>
-
-        <div className="flex p-1 flex-row gap-1 items-center justify-content-space-between">
-          <span className="text sm">Fingers</span>
-          <NameDropdownSelector
-            options={FINGER_OPTIONS.map((o) => o.label)}
-            initialValue={FINGER_OPTIONS.find((o) => o.value === blenderExportConfig.fingers)?.label ?? FINGER_OPTIONS[0].label}
-            onChange={(label) => {
-              const option = FINGER_OPTIONS.find((o) => o.label === label);
-              if (option) dispatch(blenderExportConfigUpdated({ fingers: option.value }));
-            }}
-          />
-        </div>
 
         <ButtonSm
           text={isExporting ? "Exporting to Blender…" : "Process Recording with Blender"}

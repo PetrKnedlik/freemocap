@@ -1,6 +1,5 @@
 import {createSelector, createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {RootState} from '../../types';
-import {loadFromStorage} from '@/store/persistence';
 import {
     calibrateRecording,
     checkPyceresAvailability,
@@ -56,10 +55,8 @@ const DEFAULT_CALIBRATION_CONFIG: CalibrationConfig = {
     useGroundplane: false,
 };
 
-const _persistedCalibrationConfig = loadFromStorage<CalibrationConfig | null>('calibration.config', null);
-
 const initialState: CalibrationState = {
-    config: _persistedCalibrationConfig ?? { ...DEFAULT_CALIBRATION_CONFIG },
+    config: { ...DEFAULT_CALIBRATION_CONFIG },
     isRecording: false,
     recordingProgress: 0,
     isLoading: false,

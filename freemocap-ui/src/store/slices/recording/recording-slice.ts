@@ -78,7 +78,6 @@ const DEFAULT_RECORDING_CONFIG: RecordingConfig = {
     autoProcess: true,
 };
 
-const _persistedConfig = loadFromStorage<RecordingConfig | null>('recording.config', null);
 const _persistedDirectory = loadFromStorage<string | null>('recording.directory', null);
 // A blank/whitespace persisted value means "not actually set" (e.g. saved while this bug was
 // live) — treat it the same as no persisted value at all, never carry '' forward.
@@ -93,7 +92,7 @@ const initialState: RecordingInfo = {
     startedAt: null,
     duration: 0,
     completionData: null,
-    config: _persistedConfig ?? { ...DEFAULT_RECORDING_CONFIG },
+    config: { ...DEFAULT_RECORDING_CONFIG },
     computed: {
         recordingName: '',
         subfolderName: '',

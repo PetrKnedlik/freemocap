@@ -238,7 +238,6 @@ exempt-modules = ["typing", "typing_extensions"]
 [tool.pyright]
 ignore = [
     "freemocap/core/blender/helpers/bake_rig_action.py",
-    "freemocap/core/blender/helpers/bpy_install_addon.py",
     "freemocap/core/blender/helpers/run_blender_export.py",
     "freemocap/core/viz/blender/blender_trajectory_loader.py",
 ]

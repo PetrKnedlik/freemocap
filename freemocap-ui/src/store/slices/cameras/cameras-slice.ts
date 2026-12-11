@@ -16,7 +16,6 @@ import {
     PersistedCameraSettingsMap,
     savePersistedCameraSettings,
 } from './camera-settings-storage';
-import {loadFromStorage} from '../../persistence';
 
 // Persist all current camera desired configs + selection to localStorage
 function persistAllCameraSettings(state: CamerasState): void {
@@ -32,7 +31,7 @@ const initialState: CamerasState = {
     isPaused: false,
     isLoading: false,
     autoApply: true,
-    filterVirtualCameras: loadFromStorage('cameras.filterVirtualCameras', true),
+    filterVirtualCameras: true,
     error: null,
 };
 

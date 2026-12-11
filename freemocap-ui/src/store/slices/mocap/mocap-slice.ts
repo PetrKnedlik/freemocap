@@ -1,6 +1,5 @@
 import {createSelector, createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {RootState} from '../../types';
-import {loadFromStorage} from '@/store/persistence';
 import {
     processMocapRecording,
     startMocapRecording,
@@ -50,27 +49,6 @@ export interface TriangulationConfig {
     minimum_cameras_for_triangulation: number;
     maximum_cameras_to_drop: number;
     target_reprojection_error: number;
-}
-
-export type BlenderModelFormat = "fbx" | "bvh";
-export type ArmatureRestPose = "tpose" | "apose";
-
-/**
- * Options forwarded to the freemocap_blender_addon's export.
- * Field names use snake_case to match the backend JSON.
- */
-export interface BlenderExportConfig {
-    /** Formats to write. May be empty, which skips 3D model export entirely. */
-    formats: BlenderModelFormat[];
-    /** Rest pose the armature is built in. */
-    rest_pose: ArmatureRestPose;
-    /** Run the addon's foot-locking motion cleanup before the scene is set up. */
-    apply_foot_locking: boolean;
-    /** Run the addon's hand/finger marker range-of-motion limit before the scene is set up. */
-    limit_hand_markers_range_of_motion: boolean;
-    smoothing_hz: number;
-    key_tolerance: number;
-    fingers: "all" | "three" | "none";
 }
 
 export interface PosthocFilterConfig {
@@ -134,7 +112,6 @@ export interface MocapConfig {
     skeleton_filter: RealtimeFilterConfig;
     triangulation: TriangulationConfig;
     posthoc_filter: PosthocFilterConfig;
-    blender_export: BlenderExportConfig;
     detectorType: DetectorType;
     rtmPoseModelName: RTMPoseModelName;
     rtmPoseConfidenceThreshold: number;
@@ -246,28 +223,6 @@ export const DEFAULT_POSTHOC_FILTER_CONFIG: PosthocFilterConfig ={
     order: 4,
 };
 
-export const DEFAULT_BLENDER_EXPORT_CONFIG: BlenderExportConfig = {
-    formats: [],
-    rest_pose: "tpose",
-    apply_foot_locking: false,
-    limit_hand_markers_range_of_motion: false,
-    smoothing_hz: 0,
-    key_tolerance: 2,
-    fingers: "three",
-};
-
-export const BLENDER_MODEL_FORMATS: { label: string; value: BlenderModelFormat }[] = [
-    { label: "FBX", value: "fbx" },
-    { label: "BVH", value: "bvh" },
-];
-
-export const ARMATURE_REST_POSES: { label: string; value: ArmatureRestPose }[] = [
-    { label: "TPOSE", value: "tpose" },
-    { label: "APOSE", value: "apose" },
-];
-
-
- 
 export interface MocapDirectoryInfo {
     exists: boolean;
     canRecord: boolean;
@@ -299,15 +254,6 @@ const DEFAULT_MOCAP_CONFIG: MocapConfig = {
     triangulation: {...DEFAULT_TRIANGULATION_CONFIG},
     skeleton_filter: {...DEFAULT_REALTIME_FILTER_CONFIG},
     posthoc_filter: {...DEFAULT_POSTHOC_FILTER_CONFIG},
-    blender_export: {
-        formats: [...DEFAULT_BLENDER_EXPORT_CONFIG.formats],
-        rest_pose: DEFAULT_BLENDER_EXPORT_CONFIG.rest_pose,
-        apply_foot_locking: DEFAULT_BLENDER_EXPORT_CONFIG.apply_foot_locking,
-        limit_hand_markers_range_of_motion: DEFAULT_BLENDER_EXPORT_CONFIG.limit_hand_markers_range_of_motion,
-        smoothing_hz: DEFAULT_BLENDER_EXPORT_CONFIG.smoothing_hz,
-        key_tolerance: DEFAULT_BLENDER_EXPORT_CONFIG.key_tolerance,
-        fingers: DEFAULT_BLENDER_EXPORT_CONFIG.fingers,
-    },
 
     detectorType: "rtmpose",
     rtmPoseModelName: "rtmw-x-l_256x192",
@@ -323,40 +269,8 @@ const DEFAULT_MOCAP_CONFIG: MocapConfig = {
 
 // ==================== Initial State ====================
 
-const _persistedMocapConfig = loadFromStorage<Partial<MocapConfig> | null>( "mocap.config", null, );
-
-const initialMocapConfig: MocapConfig = {
-    ...DEFAULT_MOCAP_CONFIG,
-    ...(_persistedMocapConfig ?? {}),
-
-    detector: {
-        ...DEFAULT_MOCAP_CONFIG.detector,
-        ...(_persistedMocapConfig?.detector ?? {}),
-    },
-
-    triangulation: {
-        ...DEFAULT_MOCAP_CONFIG.triangulation,
-        ...(_persistedMocapConfig?.triangulation ?? {}),
-    },
-
-    skeleton_filter: {
-        ...DEFAULT_MOCAP_CONFIG.skeleton_filter,
-        ...(_persistedMocapConfig?.skeleton_filter ?? {}),
-    },
-
-    posthoc_filter: {
-        ...DEFAULT_MOCAP_CONFIG.posthoc_filter,
-        ...(_persistedMocapConfig?.posthoc_filter ?? {}),
-    },
-
-    blender_export: {
-        ...DEFAULT_MOCAP_CONFIG.blender_export,
-        ...(_persistedMocapConfig?.blender_export ?? {}),
-    },
-};
-
 const initialState: MocapState = {
-    config: initialMocapConfig,
+    config: DEFAULT_MOCAP_CONFIG,
     isRecording: false,
     recordingProgress: 0,
     isLoading: false,
@@ -442,10 +356,6 @@ export const mocapSlice = createSlice({
 
         posthocFilterConfigUpdated: (state, action: PayloadAction<Partial<PosthocFilterConfig>>) => {
             state.config.posthoc_filter = {...state.config.posthoc_filter, ...action.payload};
-        },
-
-        blenderExportConfigUpdated: (state, action: PayloadAction<Partial<BlenderExportConfig>>) => {
-            state.config.blender_export = { ...state.config.blender_export, ...action.payload };
         },
 
         mocapProgressUpdated: (state, action: PayloadAction<number>) => {
@@ -537,7 +447,6 @@ export const selectMocapDetectorConfig = (state: RootState) => state.mocap.confi
 export const selectMocapTriangulationConfig = (state: RootState) => state.mocap.config.triangulation;
 export const selectSkeletonFilterConfig = (state: RootState) => state.mocap.config.skeleton_filter;
 export const selectPosthocFilterConfig = (state: RootState) => state.mocap.config.posthoc_filter;
-export const selectMocapBlenderExportConfig = (state: RootState) => state.mocap.config.blender_export;
 export const selectMocapDetectorType = (state: RootState) => state.mocap.config.detectorType;
 export const selectMocapRtmPoseModelName = (state: RootState) => state.mocap.config.rtmPoseModelName;
 export const selectMocapExecutionProvider = (state: RootState) => state.mocap.config.executionProvider;
@@ -616,7 +525,6 @@ export const {
     skeletonFilterConfigUpdated,
     triangulationConfigUpdated,
     posthocFilterConfigUpdated,
-    blenderExportConfigUpdated,
     mocapProgressUpdated,
     mocapErrorCleared,
     mocapDirectoryInfoUpdated,

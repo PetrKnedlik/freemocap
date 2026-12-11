@@ -39,27 +39,57 @@ def run_blender_export(
     )
 
     import freemocap_blender_addon.data_models.parameter_models.load_parameters_config as addon_config
+    import freemocap_blender_addon.core_functions.main_controller as addon_main_controller
+    from pathlib import Path
 
-    # An older addon build (no dict loader, or options it does not recognize) must
-    # not fail the export - degrade to its defaults instead.
-    blender_export_config_input = dict(blender_export_config_input or {})
-    rig_action_input = blender_export_config_input.pop("rig_action", {})
+    sys.path.insert(0, str(Path(__file__).parent))
+    from level_skeleton import put_skeleton_on_ground_robust
+    from even_timing import (
+        TARGET_FPS,
+        frame_times,
+        resample_handler,
+        retime_videos,
+        smooth_body,
+        to_even_frame,
+    )
 
-    config = addon_config.load_default_parameters_config()
-    if blender_export_config_input:
-        load_from_dict = getattr(addon_config, "load_parameters_config_from_dict", None)
-        if load_from_dict is None:
+    addon_main_controller.put_skeleton_on_ground = put_skeleton_on_ground_robust
+    addon_main_controller.MainController.attach_rigid_body_mesh_to_rig = lambda self: (
+        None
+    )
+
+    times = frame_times(recording_path_input)
+    load_original = addon_main_controller.MainController.load_freemocap_data
+    resampled = []
+
+    def load_on_even_timing(self):
+        load_original(self)
+        handler = self.freemocap_data_handler
+        if times is None or len(times) != handler.number_of_frames:
             print(
-                f"Installed freemocap_blender_addon cannot apply {blender_export_config_input!r}; using addon defaults"
+                f"No frame timestamps matching {handler.number_of_frames} frames; keeping the raw frame timing"
             )
         else:
-            try:
-                config = load_from_dict(blender_export_config_input)
-                print(f"Addon config: {config}")
-            except Exception as e:
-                print(
-                    f"Could not apply Blender export config {blender_export_config_input!r} ({e}); using addon defaults"
-                )
+            frame_count = resample_handler(handler, times)
+            resampled.append(frame_count)
+            addon_main_controller.set_start_end_frame(number_of_frames=frame_count)
+            addon_main_controller.set_scene_framerate(TARGET_FPS)
+            self.config.reduce_shakiness.recording_fps = TARGET_FPS
+            for clip in rig_action_input.get("clips", []):
+                clip["start"] = to_even_frame(clip["start"], times)
+                clip["end"] = to_even_frame(clip["end"], times)
+            print(
+                f"Resampled {len(times)} captured frames to {frame_count} frames at {TARGET_FPS} fps"
+            )
+        fps = self.config.reduce_shakiness.recording_fps
+        smooth_body(handler, fps)
+        handler.mark_processing_stage("original_from_file")
+
+    addon_main_controller.MainController.load_freemocap_data = load_on_even_timing
+
+    blender_export_config_input = dict(blender_export_config_input or {})
+    rig_action_input = blender_export_config_input.pop("rig_action", {})
+    config = addon_config.load_parameters_config_from_dict(blender_export_config_input)
 
     ajc27_run_as_main_function(
         recording_path=str(recording_path_input),
@@ -68,17 +98,37 @@ def run_blender_export(
     )
 
     import bpy
-    from pathlib import Path
+
+    scene = bpy.context.scene
+    if resampled:
+        retimed = retime_videos(times, scene.frame_start, resampled[0])
+        print(f"Retimed {retimed} reference videos to the even {TARGET_FPS} fps timing")
 
     if bpy.app.version < (4, 4, 0):
         raise RuntimeError(
             f"Baking the rig action needs Blender 4.4 or newer, got {bpy.app.version_string}. "
             f"The un-baked .blend was saved to {blender_file_save_path_input}; set a newer Blender path."
         )
-    sys.path.insert(0, str(Path(__file__).parent))
     from bake_rig_action import bake_rig_action
 
     bake_rig_action(**rig_action_input)
+    videos_parent = bpy.data.objects.get("videos_parent")
+    videos = sorted(
+        (c.name for c in videos_parent.children) if videos_parent else [],
+        key=lambda name: name.rsplit("idx-", 1)[-1],
+    )
+    for name in [
+        "rigid_body_meshes_parent",
+        "empties_parent",
+        "center_of_mass",
+        "ground_plane",
+        *videos[1:],
+    ]:
+        obj = bpy.data.objects.get(name)
+        if obj is not None:
+            for child in obj.children_recursive:
+                bpy.data.objects.remove(child)
+            bpy.data.objects.remove(obj)
     bpy.ops.wm.save_as_mainfile(filepath=str(blender_file_save_path_input))
 
 

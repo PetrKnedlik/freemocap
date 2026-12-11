@@ -33,6 +33,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, computed_field
 
+from freemocap.system.default_paths import get_blend_export_path
+
 RecordingTypeTag = Literal["calibration", "mocap"]
 
 
@@ -118,7 +120,7 @@ class RecordingStructure(BaseModel):
     @computed_field
     @property
     def blend_path(self) -> Path:
-        return self.full_path / f"{self.recording_name}.blend"
+        return get_blend_export_path(self.full_path)
 
     def create_on_disk(self) -> None:
         """Create the expected subdirectory skeleton. Idempotent."""

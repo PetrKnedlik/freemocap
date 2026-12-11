@@ -1,15 +1,10 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {RootState} from '@/store/types';
 import {detectBlender, exportRecordingToBlender, openRecordingInBlender} from './blender-thunks';
-import {loadFromStorage} from '@/store/persistence';
 
 export interface BlenderState {
     blenderExePath: string | null;
     detectedBlenderExePath: string | null;
-    exportToBlenderEnabled: boolean;
-    autoOpenBlendFile: boolean;
-    /** Remembers autoOpenBlendFile's value from before exportToBlenderEnabled was turned off, so it can be restored. */
-    autoOpenBlendFileBeforeExportDisabled: boolean | null;
     isExporting: boolean;
     isDetecting: boolean;
     hasDetected: boolean;
@@ -18,20 +13,9 @@ export interface BlenderState {
     error: string | null;
 }
 
-interface PersistedBlenderSettings {
-    blenderExePath: string | null;
-    exportToBlenderEnabled: boolean;
-    autoOpenBlendFile: boolean;
-}
-
-const _persistedBlender = loadFromStorage<PersistedBlenderSettings | null>('blender.settings', null);
-
 const initialState: BlenderState = {
-    blenderExePath: _persistedBlender?.blenderExePath ?? null,
+    blenderExePath: null,
     detectedBlenderExePath: null,
-    exportToBlenderEnabled: _persistedBlender?.exportToBlenderEnabled ?? true,
-    autoOpenBlendFile: _persistedBlender?.autoOpenBlendFile ?? true,
-    autoOpenBlendFileBeforeExportDisabled: null,
     isExporting: false,
     isDetecting: false,
     hasDetected: false,
@@ -49,20 +33,6 @@ export const blenderSlice = createSlice({
         },
         blenderExePathCleared: (state) => {
             state.blenderExePath = null;
-        },
-        exportToBlenderToggled: (state, action: PayloadAction<boolean>) => {
-            const enabled = action.payload;
-            if (!enabled && state.exportToBlenderEnabled) {
-                state.autoOpenBlendFileBeforeExportDisabled = state.autoOpenBlendFile;
-                state.autoOpenBlendFile = false;
-            } else if (enabled && !state.exportToBlenderEnabled && state.autoOpenBlendFileBeforeExportDisabled !== null) {
-                state.autoOpenBlendFile = state.autoOpenBlendFileBeforeExportDisabled;
-                state.autoOpenBlendFileBeforeExportDisabled = null;
-            }
-            state.exportToBlenderEnabled = enabled;
-        },
-        autoOpenBlendFileToggled: (state, action: PayloadAction<boolean>) => {
-            state.autoOpenBlendFile = action.payload;
         },
         blenderErrorCleared: (state) => {
             state.error = null;
@@ -120,15 +90,10 @@ export const blenderSlice = createSlice({
 export const selectBlender = (state: RootState) => state.blender;
 export const selectBlenderExePath = (state: RootState) =>
     state.blender.blenderExePath ?? state.blender.detectedBlenderExePath;
-export const selectEffectiveBlenderExePath = selectBlenderExePath;
-export const selectExportToBlenderEnabled = (state: RootState) => state.blender.exportToBlenderEnabled;
-export const selectAutoOpenBlendFile = (state: RootState) => state.blender.autoOpenBlendFile;
 
 export const {
     blenderExePathChanged,
     blenderExePathCleared,
-    exportToBlenderToggled,
-    autoOpenBlendFileToggled,
     blenderErrorCleared,
 } = blenderSlice.actions;
 
