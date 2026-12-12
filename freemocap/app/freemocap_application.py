@@ -4,6 +4,7 @@ posthoc pipeline managers, and the worker registry, and orchestrates recording a
 calibration/mocap pipeline operations.
 """
 
+import asyncio
 import logging
 import multiprocessing
 from dataclasses import dataclass, field
@@ -40,6 +41,7 @@ from freemocap.core.types.type_overloads import FrameNumberInt
 from freemocap.core.viz.frontend_payload import FrontendImagePacket, FrontendPayload
 from freemocap.core.pipeline.posthoc.progress_messages import PipelineProgressMessage
 from skelly_synchronize.core.models import SyncRequest
+from freemocap.utilities.split_stereo_videos import split_stereo_videos
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +99,15 @@ class FreemocapApplication:
             raise NotImplementedError(
                 "Stopping multiple recordings at once is not supported yet."
             )
-        return recording_infos[0][0]
+        recording_info = recording_infos[0][0]
+        # shortcut: the stop request waits for the stereo re-encode, move it to the posthoc pipeline if long takes become common.
+        try:
+            await asyncio.to_thread(
+                split_stereo_videos, recording_info.full_recording_path
+            )
+        except Exception:
+            logger.exception("Stereo video split failed, recording kept as is")
+        return recording_info
 
     # ------------------------------------------------------------------
     # Realtime pipeline operations

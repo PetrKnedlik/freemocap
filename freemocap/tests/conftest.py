@@ -1,3 +1,10 @@
+import os
+import shutil
+import tempfile
+
+os.environ["FREEMOCAP_BASE_FOLDER"] = tempfile.mkdtemp(prefix="freemocap_tests_")
+
+
 def pytest_sessionfinish(session, exitstatus):
     """Prevent leftover multiprocessing.Queue feeder threads from hanging exit.
 
@@ -34,3 +41,5 @@ def pytest_sessionfinish(session, exitstatus):
                 obj.cancel_join_thread()
             except Exception:
                 pass
+
+    shutil.rmtree(os.environ["FREEMOCAP_BASE_FOLDER"], ignore_errors=True)
