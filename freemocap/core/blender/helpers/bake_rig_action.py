@@ -146,6 +146,8 @@ def bake_rig_action(
         action.use_fake_user = True
         rig.animation_data.action = action
         frame_arr = np.arange(hi - lo, dtype=float) + first_frame
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = first_frame, first_frame + hi - lo - 1
         channels = {}
         kept = {}
         for bi, pb in keyed:
@@ -212,7 +214,7 @@ def bake_rig_action(
                 f"bake_rig_action: clip {clip['name']!r} {clip['start']}-{clip['end']} is outside the take, skipped"
             )
             continue
-        written.append(write_action(clip["name"], lo, hi, 0))
+        written.append(write_action(clip["name"], lo, hi, frames[lo]))
     if written:
         rig.animation_data.action = written[0]
     else:
