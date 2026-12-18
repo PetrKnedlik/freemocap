@@ -234,6 +234,7 @@ class PipelineTimingMessage(TopicMessageABC):
 class CalibrationRecordingStateMessage(TopicMessageABC):
     recording_info: RecordingInfo | None = None
     is_active: bool = False
+    discard: bool = False
 
 
 @dataclass

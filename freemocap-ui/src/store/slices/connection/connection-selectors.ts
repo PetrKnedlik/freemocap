@@ -4,3 +4,5 @@ export const selectIsServerConnected = (state: RootState) => state.connection.is
 export const selectServerPid = (state: RootState) => state.connection.serverPid;
 export const selectConnectionCameraGroups = (state: RootState) => state.connection.cameraGroups;
 export const selectConnectionRealtimePipelines = (state: RootState) => state.connection.realtimePipelines;
+export const selectCameraWorkerStatus = (state: RootState, cameraId: string) =>
+    state.connection.cameraGroups.find((group) => cameraId in group.cameras)?.cameras[cameraId]?.status;

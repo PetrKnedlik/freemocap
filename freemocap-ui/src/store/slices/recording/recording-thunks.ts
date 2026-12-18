@@ -64,3 +64,16 @@ export const stopRecording = createAsyncThunk<
         return results.length > 0 ? results[0] : null;
     }
 );
+
+export const cancelRecording = createAsyncThunk<void, void, { state: RootState }>(
+    'recording/cancel',
+    async () => {
+        const response = await fetch(serverUrls.endpoints.cancelRecording, {
+            method: 'GET',
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to cancel recording: ${response.statusText}`);
+        }
+    }
+);

@@ -41,6 +41,11 @@
 1. Change directory to the `freemocap/freemocap-ui` folder
    - `npm run build`
    - The build will be in the `freemocap/freemocap-ui/releases` folder
+
+## PS4 / PSVR camera (Windows)
+The camera forgets its firmware on every replug. Put [PS4-CAMERA-DRIVERS](https://github.com/Hackinside/PS4-CAMERA-DRIVERS) (`OrbisEyeCameraFirmwareLoader.exe`, `firmware.bin`, `ucrtbased.dll`) in `freemocap/ps4_camera_drivers/` (git-ignored, never commit it: no redistribution license) and run its `InstallDriver.exe` once. Every camera scan then runs the loader, which uploads the firmware when the camera is in boot mode (it must print `Firmware uploaded` on success), and the build bundles the folder. `PS4_CAMERA_FIRMWARE_LOADER` overrides the loader path.
+
+Camera settings dialog (DirectShow, any webcam): `python -m freemocap.utilities.camera_settings <index>`, press Q to close.
 ---
 ---
 # STANDARD README CONTINUES BELOW

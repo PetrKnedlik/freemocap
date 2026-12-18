@@ -1,10 +1,27 @@
 import { CameraConfig } from '@/store/slices/cameras/cameras-types';
 
+/** Camera worker flags; the server sends 0/1. */
+export interface CameraStatusSnapshot {
+    connected: number;
+    closed: number;
+    recording_in_progress: number;
+    is_paused: number;
+    error: number;
+}
+
+export interface CameraWorkerSnapshot {
+    pid: number;
+    name: string;
+    alive: boolean;
+    status: CameraStatusSnapshot;
+    error: string | null;
+}
+
 /** One camera group as reported in the server's pushed APP_STATE snapshot. */
 export interface CameraGroupSnapshot {
     id: string;
     configs: Record<string, CameraConfig>;
-    cameras: Record<string, unknown>;
+    cameras: Record<string, CameraWorkerSnapshot>;
     alive: boolean;
     recording_in_progress: boolean;
     paused: boolean;

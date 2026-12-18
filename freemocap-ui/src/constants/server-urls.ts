@@ -54,6 +54,7 @@ class ServerUrls {
             // Recording endpoints
             startRecording: `${baseUrl}/skellycam/camera/group/all/record/start`,
             stopRecording: `${baseUrl}/skellycam/camera/group/all/record/stop`,
+            cancelRecording: `${baseUrl}/skellycam/camera/group/all/record/cancel`,
 
             // Playback endpoints
             playbackRecordings: `${baseUrl}/freemocap/playback/recordings`,

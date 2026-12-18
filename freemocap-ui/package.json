@@ -16,6 +16,7 @@
     "dev": "cross-env NODE_ENV=development vite",
     "build": "tsc && vite build && electron-builder",
     "build:dev": "tsc && vite build && electron-builder --config.mac.hardenedRuntime=false --config.mac.notarize=false",
+    "build:exe": "tsc && vite build && electron-builder --dir",
     "preview": "vite preview"
   },
   "dependencies": {

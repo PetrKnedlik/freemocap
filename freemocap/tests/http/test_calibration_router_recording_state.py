@@ -110,3 +110,32 @@ class TestCalibrationRecordingStatePublishing:
             assert call_args[0][0] is CalibrationRecordingStateTopic
             assert isinstance(call_args[0][1], CalibrationRecordingStateMessage)
             assert call_args[0][1].is_active is False
+
+    def test_cancel_deletes_recording_and_discards_observations(
+        self, client, mock_app, tmp_path
+    ):
+        recording_info = RecordingInfo(
+            recording_directory=str(tmp_path), recording_name="take"
+        )
+        (tmp_path / "take" / "synchronized_videos").mkdir(parents=True)
+        mock_app.stop_recording_all.return_value = recording_info
+        response = client.post(
+            "/calibration/recording/stop",
+            json={
+                "calibrationTaskConfig": {
+                    "charucoBoard": {
+                        "squares_x": 7,
+                        "squares_y": 5,
+                        "square_length_mm": 54,
+                        "marker_length_ratio": 0.8,
+                        "aruco_dictionary_enum": 10,
+                    }
+                },
+                "process": False,
+            },
+        )
+        assert response.status_code == 200
+        assert not (tmp_path / "take").exists()
+        mock_app.create_posthoc_calibration_pipeline.assert_not_awaited()
+        for pipeline in mock_app.realtime_pipeline_manager.pipelines.values():
+            assert pipeline.pubsub.publish.call_args[0][1].discard is True

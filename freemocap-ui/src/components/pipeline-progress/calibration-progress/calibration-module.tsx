@@ -366,9 +366,10 @@ const CalibrationModule = ({
                       : "Stop Recording & Calibrate"
                 }
                 className="accent button min-w-full full-width-text-center"
+                disabled={isStopping}
                 onClick={() => {
                   setIsStopping(true);
-                  dispatchStopCalibrationRecording(true);
+                  void dispatchStopCalibrationRecording(true).finally(() => setIsStopping(false));
                 }}
                 tooltip={true}
                 tooltipText="Stop Recording & Calibrate"
@@ -380,12 +381,13 @@ const CalibrationModule = ({
                 iconClass=""
                 text="Cancel"
                 className="button min-w-full full-width-text-center"
+                disabled={isStopping}
                 onClick={() => {
                   setIsStopping(true);
-                  dispatchStopCalibrationRecording(false);
+                  void dispatchStopCalibrationRecording(false).finally(() => setIsStopping(false));
                 }}
                 tooltip={true}
-                tooltipText="Stop without calibrating"
+                tooltipText="Stop and delete this calibration recording"
                 tooltipPosition="pos-top"
               />
             </div>

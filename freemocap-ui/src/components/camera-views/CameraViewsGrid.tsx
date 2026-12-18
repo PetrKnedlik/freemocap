@@ -26,6 +26,7 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
     const isLoading = useAppSelector(selectIsLoading);
     const isAutoApply = useAppSelector(selectAutoApply);
     const cameras = useAppSelector(selectCameras);
+    const countdown = useAppSelector((state) => state.recording.countdown);
 
     const sortedCameraIds = useMemo(() => {
         const indexByCameraId = new Map<string, number>();
@@ -102,6 +103,17 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
         >
             <CalibrationReadinessBanner cameraIds={sortedCameraIds} />
             <CalibrationSnapshotBanner cameraIds={sortedCameraIds} />
+            {countdown !== null && countdown > 0 && (
+                <div
+                    style={{
+                        position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", zIndex: 30,
+                        pointerEvents: "none", fontSize: 220, fontWeight: 800, color: "#FF3333",
+                        textShadow: "0 0 24px rgba(0,0,0,0.9)", lineHeight: 1,
+                    }}
+                >
+                    {countdown}
+                </div>
+            )}
             <ReactGridLayout
                 className="streaming-page-camera-feed-item-container"
                 
