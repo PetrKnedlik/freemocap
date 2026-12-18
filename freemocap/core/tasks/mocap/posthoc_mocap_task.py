@@ -40,7 +40,10 @@ from freemocap.core.tasks.mocap.mocap_helpers.skeleton_from_mediapipe_observatio
     skeleton_from_mediapipe_observation_recorders,
 )
 from freemocap.core.tracking.observation_buffer import ObservationBuffer
-from freemocap.core.tracking.tracker_definitions import RTMPOSE_WHOLEBODY_DEFINITION
+from freemocap.core.tracking.tracker_definitions import (
+    MEDIAPIPE_WHOLEBODY_DEFINITION,
+    RTMPOSE_WHOLEBODY_DEFINITION,
+)
 from skellycam.core.types.type_overloads import CameraIdString  # noqa: TC002
 
 from freemocap.core.pipeline.posthoc.video_group_helper import VideoMetadata  # noqa: TC001
@@ -158,7 +161,10 @@ def run_posthoc_mocap_aggregator_task(
     )
 
     # ---- Save tracker schema alongside outputs ----
-    definition = RTMPOSE_WHOLEBODY_DEFINITION
+    if task_config.detector_type == "mediapipe":
+        definition = MEDIAPIPE_WHOLEBODY_DEFINITION
+    else:
+        definition = RTMPOSE_WHOLEBODY_DEFINITION
 
     schema_path = recording_folder / "tracker_schema.json"
     schema_path.write_text(json.dumps(definition.model_dump(), indent=2))
