@@ -126,7 +126,7 @@ export function useCalibration() {
         if (configBeforeCalibration) {
             dispatch(applyRealtimePipeline({
                 ...configBeforeCalibration,
-                camera_node_config: {...configBeforeCalibration.camera_node_config, charuco_tracking_enabled: false},
+                camera_node_config: {...configBeforeCalibration.camera_node_config, charuco_tracking_enabled: false, skeleton_tracking_enabled: false},
             }));
             configBeforeCalibration = null;
         }

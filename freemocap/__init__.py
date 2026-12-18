@@ -61,3 +61,14 @@ configure_logging(level=LOG_LEVEL, log_file_path=get_log_file_path())
 import faulthandler
 
 faulthandler.enable()
+
+import os
+from pathlib import Path
+
+_ps4_camera_firmware_loader = (
+    Path(__file__).parent / "ps4_camera_drivers" / "OrbisEyeCameraFirmwareLoader.exe"
+)
+if _ps4_camera_firmware_loader.is_file():
+    os.environ.setdefault(
+        "PS4_CAMERA_FIRMWARE_LOADER", str(_ps4_camera_firmware_loader)
+    )

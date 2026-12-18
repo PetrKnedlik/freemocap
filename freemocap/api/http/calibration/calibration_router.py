@@ -257,6 +257,7 @@ async def stop_calibration_recording(
                     CalibrationRecordingStateMessage(
                         recording_info=recording_info,
                         is_active=False,
+                        discard=not request.process,
                     ),
                 )
                 logger.debug(
@@ -276,12 +277,9 @@ async def stop_calibration_recording(
             f"Recording stopped - saved to: {recording_info.full_recording_path}"
         )
         if not request.process:
-            logger.info("Calibration recording cancelled, not processing")
-            return {
-                "success": True,
-                "recording_name": recording_info.recording_name,
-                "recording_path": str(recording_info.full_recording_path),
-            }
+            deleted = recording_info.delete_recording_folder()
+            logger.info(f"Calibration recording cancelled, deleted {deleted}")
+            return {"success": True, "recording_name": recording_info.recording_name}
         pipeline = await app.create_posthoc_calibration_pipeline(
             recording_info=recording_info,
             calibration_config=request.calibration_config,

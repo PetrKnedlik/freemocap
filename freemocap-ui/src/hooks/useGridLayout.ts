@@ -6,6 +6,7 @@ import {
     tilingFromColumns,
     buildLayout,
     buildRowLayout,
+    buildSideColumnLayout,
 } from '@/utils/gridTiling';
 
 // ── Defaults ────────────────────────────────────────────────────────────────
@@ -84,6 +85,7 @@ export function useGridLayout(options: UseGridLayoutOptions): UseGridLayoutResul
         const nonEmpty = rowGroups?.filter((g) => g.length > 0) ?? [];
         return manualColumns === null && nonEmpty.length > 1 ? nonEmpty : null;
     }, [rowGroups, manualColumns]);
+    const sideColumn = groups !== null && groups.length === 2 && groups[0].length === 1;
 
     // ── Container measurement ───────────────────────────────────────────────
 
@@ -112,7 +114,9 @@ export function useGridLayout(options: UseGridLayoutOptions): UseGridLayoutResul
 
     const prevTilingRef = useRef<Tiling>({cols: 1, rows: 1});
     const tiling = useMemo(() => {
-        const candidate = groups
+        const candidate = sideColumn
+            ? {cols: 2, rows: groups[1].length}
+            : groups
             ? {cols: Math.max(...groups.map((g) => g.length)), rows: groups.length}
             : manualColumns !== null
             ? tilingFromColumns(itemIds.length, manualColumns)
@@ -123,7 +127,7 @@ export function useGridLayout(options: UseGridLayoutOptions): UseGridLayoutResul
         }
         prevTilingRef.current = candidate;
         return candidate;
-    }, [itemIds.length, width, height, manualColumns, margin, groups]);
+    }, [itemIds.length, width, height, manualColumns, margin, groups, sideColumn]);
 
     // ── Layout state ────────────────────────────────────────────────────────
 
@@ -138,8 +142,9 @@ export function useGridLayout(options: UseGridLayoutOptions): UseGridLayoutResul
 
     const layout = useMemo(() => {
         if (userLayout !== null) return userLayout;
+        if (sideColumn) return buildSideColumnLayout(groups[1], groups[0][0], gridCols);
         return groups ? buildRowLayout(groups, gridCols) : buildLayout(itemIds, tiling, gridCols);
-    }, [itemIds, tiling, gridCols, userLayout, groups]);
+    }, [itemIds, tiling, gridCols, userLayout, groups, sideColumn]);
 
     // ── Row height & grid config ────────────────────────────────────────────
 

@@ -7,6 +7,7 @@ import ValueSelector from "@/components/ui-components/ValueSelector";
 import NameDropdownSelector from "@/components/ui-components/NameDropdownSelector";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectCameraById } from "@/store/slices/cameras/cameras-selectors";
+import { selectCameraWorkerStatus } from "@/store/slices/connection/connection-selectors";
 import {
   cameraDesiredConfigUpdated,
   autoApplyToggled,
@@ -41,6 +42,9 @@ export const CameraViewWithOverlay: React.FC<CameraViewWithOverlayProps> = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const camera = useAppSelector((state) => selectCameraById(state, cameraId));
   const desiredConfig = camera?.desiredConfig;
+  const workerStatus = useAppSelector((state) => selectCameraWorkerStatus(state, cameraId));
+  const stopped = !!workerStatus?.closed;
+  const disconnected = !!workerStatus?.error;
 
   useEffect(() => {
     if (!showSettings) return;
@@ -101,6 +105,29 @@ export const CameraViewWithOverlay: React.FC<CameraViewWithOverlayProps> = ({
   return (
     <div className="pos-rel w-full h-full">
       <CameraView cameraIndex={cameraIndex} cameraId={cameraId} maxWidth />
+
+      {stopped && (
+        <div className="pos-abs inset-0 z-10 flex flex-col items-center justify-center gap-1 p-2 bg-surface-overlay text-center">
+          <p className="text md text-white">
+            {disconnected ? "Camera disconnected" : "Camera stopped"}
+          </p>
+          <p className="text sm text-darkgray">
+            {disconnected
+              ? "Plug it back in, then reconnect."
+              : "Another camera disconnected."}
+          </p>
+          <button
+            className="button sm br-1 secondary"
+            onClick={handleApply}
+            disabled={isApplying}
+            title="Reconnect all cameras"
+          >
+            <p className="text md text-white">
+              {isApplying ? "Reconnecting..." : "Reconnect"}
+            </p>
+          </button>
+        </div>
+      )}
 
       {/* Settings toggle button */}
       <div className="pos-abs top-6 right-6 z-10" ref={overlayRef}>

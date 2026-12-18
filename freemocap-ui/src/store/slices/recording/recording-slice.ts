@@ -1,7 +1,7 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {RootState} from '@/store/types';
 import {ComputedRecordingPath, PendingOperation, RecordingConfig, RecordingInfo} from './recording-types';
-import {startRecording, stopRecording} from './recording-thunks';
+import {cancelRecording, startRecording, stopRecording} from './recording-thunks';
 import {loadFromStorage} from '@/store/persistence';
 import {getTimestampString} from './getTimestampString';
 import {recordingsDirFromBaseFolder} from '@/utils/dataFolder';
@@ -65,8 +65,8 @@ function resolveDefaultRecordingDirectory(): string {
 const DEFAULT_RECORDING_DIRECTORY = resolveDefaultRecordingDirectory();
 
 const DEFAULT_RECORDING_CONFIG: RecordingConfig = {
-    useDelayStart: false,
-    delaySeconds: 3,
+    useDelayStart: true,
+    delaySeconds: 5,
     useTimestamp: true,
     useIncrement: false,
     currentIncrement: 1,
@@ -210,6 +210,14 @@ export const recordingSlice = createSlice({
                 state.startedAt = null;
                 state.duration = 0;
                 state.completionData = action.payload;
+                state.pendingOperation = null;
+            })
+            .addCase(cancelRecording.fulfilled, (state) => {
+                state.isRecording = false;
+                state.recordingName = null;
+                state.startedAt = null;
+                state.duration = 0;
+                state.completionData = null;
                 state.pendingOperation = null;
             });
     },

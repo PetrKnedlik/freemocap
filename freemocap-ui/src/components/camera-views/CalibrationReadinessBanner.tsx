@@ -1,6 +1,7 @@
-import React, {useEffect, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import {useAppSelector} from "@/store/hooks";
 import {selectCalibrationIsRecording} from "@/store/slices/calibration";
+import {useCalibration} from "@/hooks/useCalibration";
 import {
     emptyReadiness,
     liveReadiness,
@@ -16,11 +17,14 @@ const ORANGE = "#FF9900";
 export const CalibrationReadinessBanner: React.FC<{ cameraIds: string[] }> = ({cameraIds}) => {
     const isRecording = useAppSelector(selectCalibrationIsRecording);
     const [, setTick] = useState(0);
+    const {config, dispatchStopCalibrationRecording} = useCalibration();
+    const autoStopped = useRef(false);
 
     useEffect(() => {
         if (!isRecording) return;
         liveReadiness.state = emptyReadiness();
         liveReadiness.active = true;
+        autoStopped.current = false;
         const timer = window.setInterval(() => setTick((t) => t + 1), 250);
         return () => {
             liveReadiness.active = false;
@@ -28,10 +32,16 @@ export const CalibrationReadinessBanner: React.FC<{ cameraIds: string[] }> = ({c
         };
     }, [isRecording]);
 
-    if (!isRecording) return null;
-
     const r = liveReadiness.state;
-    const ready = isReady(r, cameraIds);
+    const ready = isRecording && isReady(r, cameraIds);
+
+    useEffect(() => {
+        if (!ready || !config.autoStopOnMinViewCount || autoStopped.current) return;
+        autoStopped.current = true;
+        void dispatchStopCalibrationRecording(true);
+    }, [ready, config.autoStopOnMinViewCount, dispatchStopCalibrationRecording]);
+
+    if (!isRecording) return null;
     const pairs = cameraIds.flatMap((a, i) => cameraIds.slice(i + 1).map((b) => [a, b] as const));
     const chip = (label: string, n: number, target: number) => (
         <span key={label} style={{color: n >= target ? GREEN : ORANGE, marginRight: 24, whiteSpace: "nowrap"}}>

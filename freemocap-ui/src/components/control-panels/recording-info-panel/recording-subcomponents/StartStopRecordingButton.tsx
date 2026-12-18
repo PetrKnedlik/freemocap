@@ -89,7 +89,7 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
                     className="button sm br-1 flex items-center justify-center"
                     style={{flex: 1, minWidth: 0}}
                     onClick={onCancel}
-                    title="Stop without processing"
+                    title="Stop and delete this recording"
                 >
                     <p className="text bg text-white">Cancel</p>
                 </button>

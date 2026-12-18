@@ -121,7 +121,21 @@ hiddenimports.extend([
 # packages in the first place, since `uv sync --extra cpu` pulls
 # skellytracker[all-cpu] instead of [all-cuda].
 build_variant = os.environ.get('FREEMOCAP_BUILD_VARIANT', 'cuda').lower()
-if build_variant == 'cuda':
+runtime_hooks = []
+if build_variant == 'cuda-venv':
+    # shortcut: the exe loads CUDA from this venv instead of bundling 2 GB, so it only runs on this machine; use 'cuda' for a portable build.
+    nvidia_dir = Path(importlib.util.find_spec('nvidia').submodule_search_locations[0])
+    rthook = Path(workpath) / 'rthook_nvidia_venv.py'
+    rthook.parent.mkdir(parents=True, exist_ok=True)
+    rthook.write_text(
+        "import importlib.machinery, importlib.util, sys\n"
+        "_spec = importlib.machinery.ModuleSpec('nvidia', None, is_package=True)\n"
+        f"_spec.submodule_search_locations = [{str(nvidia_dir)!r}]\n"
+        "sys.modules['nvidia'] = importlib.util.module_from_spec(_spec)\n"
+    )
+    runtime_hooks.append(str(rthook))
+    print(f"[freemocap.spec] FREEMOCAP_BUILD_VARIANT=cuda-venv — CUDA loaded at runtime from {nvidia_dir}")
+elif build_variant == 'cuda':
     for nvidia_subpkg in [
         'nvidia.cublas',
         'nvidia.cuda_runtime',
@@ -168,7 +182,7 @@ a = Analysis(
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
-    runtime_hooks=[],
+    runtime_hooks=runtime_hooks,
     excludes=[
         # ── Test frameworks ──
         'pytest',
@@ -248,13 +262,14 @@ if not os.path.isfile(blender_export_script):
         f"Blender export script not found: {blender_export_script}"
     )
 
-a.datas.append(
-    (
-        "freemocap/core/blender/helpers/run_blender_export.py",
-        blender_export_script,
-        "DATA",
+for helper in ("run_blender_export.py", "level_skeleton.py", "even_timing.py", "bake_rig_action.py"):
+    a.datas.append(
+        (
+            f"freemocap/core/blender/helpers/{helper}",
+            os.path.join(os.path.dirname(blender_export_script), helper),
+            "DATA",
+        )
     )
-)
 
 # Blender also needs the add-on as loose Python source files because Blender's
 # Python interpreter cannot import it from PyInstaller's embedded PYZ archive.
@@ -282,12 +297,15 @@ a.datas += Tree(
     prefix="freemocap_blender_addon",
 )
 
+if os.path.isdir("freemocap/ps4_camera_drivers"):
+    a.datas += Tree("freemocap/ps4_camera_drivers", prefix="freemocap/ps4_camera_drivers")
+
 pyz = PYZ(a.pure, a.zipped_data)
 
 exe = EXE(
     pyz,
     a.scripts,
-    [],
+    [('X utf8', None, 'OPTION')],
     exclude_binaries=True,
     name='freemocap_server',
     debug=False,

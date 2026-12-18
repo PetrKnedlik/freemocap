@@ -110,6 +110,14 @@ export function buildLayout(ids: string[], tiling: Tiling, gridCols: number): La
     }));
 }
 
+export function buildSideColumnLayout(main: string[], side: string, gridCols: number): LayoutItem[] {
+    const sideW = Math.round(gridCols / 3);
+    return [
+        ...main.map((id, y) => ({i: id, x: 0, y, w: gridCols - sideW, h: 1, minW: 1, minH: 1})),
+        {i: side, x: gridCols - sideW, y: 0, w: sideW, h: main.length, minW: 1, minH: 1},
+    ];
+}
+
 export function buildRowLayout(rows: string[][], gridCols: number): LayoutItem[] {
     return rows.flatMap((ids, y) => {
         const colSpan = Math.floor(gridCols / ids.length);

@@ -126,6 +126,11 @@ class CharucoRecorderNode(SourceNode):
                                     f"Calibration recording started: "
                                     f"{recording_info.recording_name if recording_info else 'unknown'}"
                                 )
+                            elif not msg.is_active and is_recording and msg.discard:
+                                is_recording = False
+                                logger.info(
+                                    "Calibration recording cancelled — observations discarded"
+                                )
                             elif not msg.is_active and is_recording:
                                 is_recording = False
                                 logger.info(

@@ -8,7 +8,7 @@ import {
   useDelayStartToggled,
 } from "@/store/slices/recording/recording-slice";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { startRecording, stopRecording } from "@/store";
+import { cancelRecording, startRecording, stopRecording } from "@/store";
 import { processMocapRecording } from "@/store/slices/mocap/mocap-thunks";
 import { DelayRecordingStartControl } from "./recording-subcomponents/DelayRecordingStartControl";
 import { MicrophoneSelector } from "@/components/control-panels/recording-info-panel/recording-subcomponents/MicrophoneSelector";
@@ -130,9 +130,9 @@ export const RecordingControlPanel: React.FC = () => {
     if (pendingOperation || !recordingInfo.isRecording) return;
     dispatch(pendingOperationSet({ type: "stop", timestamp: Date.now() }));
     try {
-      await dispatch(stopRecording()).unwrap();
+      await dispatch(cancelRecording()).unwrap();
     } catch (error) {
-      console.error("Failed to stop recording:", error);
+      console.error("Failed to cancel recording:", error);
       dispatch(pendingOperationSet(null));
     }
   };
