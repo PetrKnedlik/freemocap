@@ -44,6 +44,7 @@ def run_blender_export(
 
     sys.path.insert(0, str(Path(__file__).parent))
     from level_skeleton import put_skeleton_on_ground_robust
+    from upright_shoulders import upright_shoulders
     from even_timing import (
         TARGET_FPS,
         frame_times,
@@ -83,6 +84,7 @@ def run_blender_export(
             )
         fps = self.config.reduce_shakiness.recording_fps
         smooth_body(handler, fps)
+        upright_shoulders(handler)
         handler.mark_processing_stage("original_from_file")
 
     addon_main_controller.MainController.load_freemocap_data = load_on_even_timing
