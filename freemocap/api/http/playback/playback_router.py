@@ -22,8 +22,13 @@ from typing import Any, Optional
 import toml
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
+from freemocap.system.recording_status.recording_notes import (
+    RecordingNotes,
+    load_notes,
+    update_notes,
+)
 from freemocap.system.recording_status.recording_status import (
     RecordingStatus,
     compute_recording_status,
@@ -110,6 +115,12 @@ class RecordingListEntry(BaseModel):
     status_summary: RecordingStatusSummary = RecordingStatusSummary()
     status: Optional[RecordingStatus] = None
     layout_validation: Optional[RecordingLayoutValidation] = None
+    notes: RecordingNotes = RecordingNotes()
+
+
+class SaveNotesRequest(RecordingNotes):
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    recording_folder_path: str = Field(alias="recordingFolderPath")
 
 
 # ---------------------------------------------------------------------------
@@ -545,12 +556,28 @@ def list_recordings(
                         ),
                         status=status,
                         layout_validation=layout_validation,
+                        notes=load_notes(child),
                     )
                 )
         except (FileNotFoundError, PermissionError):
             continue
 
     return entries
+
+
+@playback_router.put(
+    "/notes", summary="Save a recording's display name and processed flag"
+)
+def put_notes(request: SaveNotesRequest) -> RecordingNotes:
+    if not Path(request.recording_folder_path).is_dir():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Recording folder not found: {request.recording_folder_path}",
+        )
+    return update_notes(
+        request.recording_folder_path,
+        request.model_dump(exclude_unset=True, exclude={"recording_folder_path"}),
+    )
 
 
 @playback_router.get(

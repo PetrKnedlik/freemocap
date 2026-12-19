@@ -17,7 +17,34 @@ export interface RecordingListEntry {
     status_summary: RecordingStatusSummary;
     status: RecordingStatus | null;
     layout_validation: RecordingLayoutValidation | null;
+    notes: RecordingNotes;
 }
+
+export interface RecordingNotes {
+    label: string;
+    processed: boolean;
+}
+
+export const saveRecordingNotes = createAsyncThunk<
+    { path: string },
+    { path: string; notes: Partial<RecordingNotes> },
+    { state: RootState; rejectValue: string }
+>(
+    'recordingStatus/saveNotes',
+    async ({path, notes}, {rejectWithValue}) => {
+        try {
+            const response = await fetch(serverUrls.endpoints.playbackNotes, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({recordingFolderPath: path, ...notes}),
+            });
+            if (!response.ok) return rejectWithValue(await getDetailedErrorMessage(response));
+            return {path};
+        } catch (e) {
+            return rejectWithValue(e instanceof Error ? e.message : 'Unknown error');
+        }
+    }
+);
 
 export const fetchRecordingStatus = createAsyncThunk<
     { recordingId: string; status: RecordingStatus },

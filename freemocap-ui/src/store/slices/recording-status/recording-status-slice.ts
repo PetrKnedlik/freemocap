@@ -1,7 +1,7 @@
 import {createSlice} from '@reduxjs/toolkit';
 import {RootState} from '@/store/types';
 import {RecordingStatus} from '@/types/recording-status';
-import {fetchRecordingStatus, fetchAllRecordings, RecordingListEntry} from './recording-status-thunks';
+import {fetchRecordingStatus, fetchAllRecordings, RecordingListEntry, saveRecordingNotes} from './recording-status-thunks';
 
 export interface PerRecordingStatusState {
     status: RecordingStatus | null;
@@ -82,6 +82,10 @@ export const recordingStatusSlice = createSlice({
             })
             .addCase(fetchAllRecordings.rejected, (state) => {
                 state.recordingsIsLoading = false;
+            })
+            .addCase(saveRecordingNotes.fulfilled, (state, action) => {
+                const rec = state.recordingsList.find((r) => r.path === action.payload.path);
+                if (rec) Object.assign(rec.notes, action.meta.arg.notes);
             });
     },
 });

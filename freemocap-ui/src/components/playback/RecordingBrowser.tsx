@@ -2,7 +2,7 @@
  * RecordingBrowser — lists available recording sessions from the server,
  * with search filtering, multi-field sorting, and rich per-recording metadata.
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { useElectronIPC } from "@/services";
@@ -20,7 +20,9 @@ import {
 } from "@/store/slices/active-recording/recording-structure";
 import {
   fetchAllRecordings,
+  saveRecordingNotes,
   type RecordingListEntry,
+  type RecordingNotes,
 } from "@/store/slices/recording-status/recording-status-thunks";
 import {
   selectRecordingsList,
@@ -31,6 +33,7 @@ import { serverUrls } from "@/constants/server-urls";
 import ButtonSm from "@/components/ui-components/ButtonSm";
 import SubactionHeader from "@/components/ui-components/SubactionHeader";
 import IconButton from "@/components/ui-components/IconButton";
+import Checkbox from "@/components/ui-components/Checkbox";
 import {ImportVideosModal} from "@/components/control-panels/mocap-control-panel/ImportVideosModal";
 
 export type RecordingEntry = RecordingListEntry;
@@ -217,7 +220,7 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     let result = recordings;
     if (filterText.trim()) {
       const q = filterText.trim().toLowerCase();
-      result = result.filter((r) => r.name.toLowerCase().includes(q));
+      result = result.filter((r) => `${r.name} ${r.notes.label}`.toLowerCase().includes(q));
     }
     return [...result].sort((a, b) =>
       compareRecordings(a, b, sortField, sortDir),
@@ -528,7 +531,20 @@ const RecordingRow: React.FC<RecordingRowProps> = React.memo(
   ({ rec, isLoading, isAnyLoading, isActive, onClick, recordingsRootPath }) => {
     const parsedDate = parseTimestampFromName(rec.name);
     const { t } = useTranslation();
+    const dispatch = useAppDispatch();
     const [expanded, setExpanded] = useState(false);
+    const labelRef = useRef<HTMLInputElement>(null);
+    const [notesError, setNotesError] = useState<string | null>(null);
+
+    const saveNotes = (notes: Partial<RecordingNotes>): void => {
+      setNotesError(null);
+      dispatch(saveRecordingNotes({ path: rec.path, notes }))
+        .unwrap()
+        .catch((e: unknown) => {
+          if ("label" in notes && labelRef.current) labelRef.current.value = rec.notes.label;
+          setNotesError(`Could not save: ${String(e)}`);
+        });
+    };
 
     const {
       status: detailedStatus,
@@ -594,8 +610,14 @@ const RecordingRow: React.FC<RecordingRowProps> = React.memo(
                       color: isActive ? "var(--color-info)" : undefined,
                     }}
                   >
-                    {rec.name}
+                    {rec.notes.label || rec.name}
                   </p>
+                  {rec.notes.label && (
+                    <span className="text sm text-gray text-nowrap ml-1">{rec.name}</span>
+                  )}
+                  {rec.notes.processed && (
+                    <span className="tag text sm ml-1" style={{color: "var(--color-success)"}}>Processed</span>
+                  )}
                 </div>
                               <div className="title-info-group flex flex-row items-center gap-1">
                 {summary && (
@@ -722,6 +744,28 @@ const RecordingRow: React.FC<RecordingRowProps> = React.memo(
 
         {expanded && (
           <div className="px-2 pb-2 w-full">
+            <div className="flex flex-row items-center gap-1 mb-1">
+              <input
+                className="input-field text md bg-middark br-1 p-1 flex-1"
+                placeholder={`Display name (folder: ${rec.name})`}
+                ref={labelRef}
+                defaultValue={rec.notes.label}
+                onBlur={(e) => {
+                  const label = e.target.value.trim();
+                  if (label !== rec.notes.label) saveNotes({label});
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") e.currentTarget.value = rec.notes.label;
+                  if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+                }}
+              />
+              <Checkbox
+                label="Processed"
+                checked={rec.notes.processed}
+                onChange={(e) => saveNotes({processed: e.target.checked})}
+              />
+            </div>
+            {notesError && <p className="text md tagtext-error">{notesError}</p>}
             <RecordingStatusPanel
               status={detailedStatus}
               isLoading={statusLoading}

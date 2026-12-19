@@ -20,6 +20,7 @@ import {
     selectActiveRecordingFullPath,
     selectActiveRecordingName,
 } from "@/store/slices/active-recording/active-recording-slice";
+import {selectRecordingsList} from "@/store/slices/recording-status/recording-status-slice";
 
 const PlaybackPage: React.FC = () => {
     const {t} = useTranslation();
@@ -66,7 +67,9 @@ const PlaybackPage: React.FC = () => {
 
     const totalSize = loadedVideos.reduce((sum, v) => sum + v.sizeBytes, 0);
     const monoFont = '"JetBrains Mono", "Fira Code", "SF Mono", monospace';
-    const recordingName = recordingPath ? recordingPath.split(/[\\/]/).pop() || recordingPath : t('noVideosLoaded');
+    const folderName = recordingPath ? recordingPath.split(/[\\/]/).pop() || recordingPath : t('noVideosLoaded');
+    const label = useAppSelector(selectRecordingsList).find((r) => r.path.replace(/\\/g, '/') === recordingPath)?.notes.label;
+    const recordingName = label ? `${label} (${folderName})` : folderName;
 
     const videoEntries = loadedVideos.map((v) => ({
         videoId: v.videoId,
