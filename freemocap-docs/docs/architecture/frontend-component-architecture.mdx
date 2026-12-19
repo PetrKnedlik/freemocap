@@ -208,19 +208,19 @@ src/
 │   ├── control-panels/           Sidebar panels (camera-config-panel, mocap-control-panel, recording-info-panel, realtime-panel, server-connection)
 │   ├── framerate-viewer/         D3 framerate charts (timeseries, histogram, statistics)
 │   ├── languages/                LanguageSwitcher + custom flag icons
-│   ├── mocap-setup/              Mocap setup wizard (blender settings, detector settings, 3D reconstruction, processing directory, setup modal)
+│   ├── mocap-setup/              Mocap setup wizard (blender settings, detector settings, triangulation, postprocess, processing directory, setup modal)
 │   ├── playback/                 PlaybackContext, SyncedVideoPlayer, RecordingBrowser, PlaybackControls, RecordingBrowserSection, ZoomableVideoTile, usePlaybackController
-│   ├── pipeline-progress/        PipelineProgressPanel, PipelineProgressBar, PipelineProgressSnackbar, PipelineGroupCard, calibration-progress/, realtime/
+│   ├── pipeline-progress/        PipelineProgressSnackbar, PipelineGroupCard, calibration-progress/, realtime/
 │   ├── viewport3d/               Three.js scene, renderers, hooks, workers
 │   ├── log-terminal/             Scrollable server log viewer
-│   ├── ui-components/            Design-system components (Button, Header, Footer, Toggle, SegmentedControl, etc.)
-│   └── common/                   ErrorBoundary, DirectoryStatusPanel, PresetPicker, CollapsibleSidebarSection, CalibrationTomlPicker, RecordingStatusPanel
+│   ├── ui-components/            Design-system components (Button, Footer, Toggle, SegmentedControl, etc.)
+│   └── common/                   ErrorBoundary, CollapsibleSidebarSection, CalibrationTomlPicker, RecordingStatusPanel
 │
 ├── services/          Backend communication
 │   ├── server/
 │   │   ├── ServerContextProvider.tsx  WebSocket lifecycle, rAF loop, frame processing, overlays
 │   │   ├── server-context.ts         ServerContext interface + useServer hook
-│   │   └── server-helpers/           canvas-manager, frame-processor, image-overlay, log-store, websocket-connection, console-log-bridge, framerate-store, offscreen-renderer.worker, tracked-object-definition, websocket-message-types
+│   │   └── server-helpers/           canvas-manager, frame-processor, image-overlay, log-store, websocket-connection, framerate-store, offscreen-renderer.worker, tracked-object-definition, websocket-message-types
 │   └── electron-ipc/                  tRPC proxy over Electron IPC
 │
 ├── store/             Redux state management

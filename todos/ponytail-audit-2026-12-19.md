@@ -46,15 +46,7 @@ Method: I re-checked every open item from [ponytail-audit.md](ponytail-audit.md)
     - **Problem:** It falls back to `2.0.0-alpha.6`, which was never released, so the links are dead. Some old CUDA files are on GitHub, not R2 (the cloud storage the page builds links for).
     - **Fix:** Set it to the current version and add it to bumpver `file_patterns`. Prefer `asset.browser_download_url` (the type already has this field).
     - **If we skip it:** Dead download links on shared networks.
-12. **Dead code and unused dependencies (lean)**
-    - **What this is:** Code and packages with no users. I grepped the whole tree for each one.
-    - **Problem:**
-      - UI components with no import outside their own file (10): `ResizableCameraView`, `PresetPicker`, `CameraConfigTreeSection`, `CameraConfigTreeViewHeader`, `CameraGroupTreeItem`, `CameraSummary`, `CameraConfigFramerate`, `MocapTaskTreeItem`, `PipelineProgressPanel`, `TabbedContent`.
-      - Utilities with no caller (4): `get_process_name`, `kill_event_exception`, `remove_empty_directories`, `save_dictionary_to_json`.
-      - Unused packages: npm `@dnd-kit/*` (4), `@monaco-editor/react`, `electron-devtools-installer`; Python `libsass`, `scikit-learn`, `numpydantic`, `tomli-w` (0 imports).
-      - The root `package-lock.json` (94 bytes) is an accident.
-    - **Fix:** Delete them, then grep again, because deleting can orphan more code.
-    - **If we skip it:** A bigger installer, and more code to read.
+- [x] 12. Dead code and deps — deleted 24 UI files (incl. 6 orphaned behind them and 8 older orphans), 4 utilities, root `package-lock.json`; removed 6 npm and 4 Python deps (sklearn/numpydantic stay transitive, still excluded in spec); architecture docs updated.
 
 ## Nice to have
 

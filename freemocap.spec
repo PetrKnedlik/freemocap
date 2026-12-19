@@ -210,9 +210,7 @@ a = Analysis(
         'cProfile',
         'profile',
 
-        # ── Dependencies in pyproject.toml but never imported ──
-        'libsass',
-        'sass',
+        # ── Transitive dependencies never imported ──
         'sklearn',
         'numpydantic',
 

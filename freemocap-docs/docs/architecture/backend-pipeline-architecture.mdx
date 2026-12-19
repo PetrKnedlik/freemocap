@@ -268,7 +268,7 @@ class PipelineProgressMessage:
 
 Video node progress adds `camera_id`. Aggregator progress uses the base message. The frontend groups progress by `pipeline_id` and displays per-stage completion in the pipeline progress panel.
 
-<Tip shortInfo="Progress messages are JSON over WebSocket, not REST. This means the frontend gets live progress without polling. The frontend's rAF loop dispatches them to Redux, which triggers UI updates in the PipelineProgressPanel and PipelineProgressSnackbar components." />
+<Tip shortInfo="Progress messages are JSON over WebSocket, not REST. This means the frontend gets live progress without polling. The frontend's rAF loop dispatches them to Redux, which triggers UI updates in the PipelineProgressSnackbar component." />
 
 ## Additional Pipeline Components
 
