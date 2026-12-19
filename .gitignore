@@ -3,7 +3,7 @@
 
 __pycache__/
 Data/
-.vscode/
+# .vscode/
 *.py[cod]
 *$py.class
 freemocap\user_preferences.yaml
