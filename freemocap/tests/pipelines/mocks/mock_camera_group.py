@@ -20,6 +20,7 @@ constructed via ``object.__new__`` to bypass the heavy (beartyped) dataclass
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from skellycam.core.camera.config.camera_config import CameraConfig, CameraConfigs
@@ -71,9 +72,15 @@ class _MockCameraGroupIPC:
 class MockCameraGroup(CameraGroup):
     """Subclass of CameraGroup that feeds recorded-video frames into real shm."""
 
+    _video_group: VideoGroupHelper
+    _timebase_mapping: TimebaseMapping
+    _frame_recarrays: dict[CameraIdString, np.recarray]
+
     @classmethod
-    def create(cls, *, synchronized_videos_dir, global_kill_flag) -> "MockCameraGroup":
-        paths = sorted(str(p) for p in Path(synchronized_videos_dir).glob("*.mp4"))
+    def create(cls, *, synchronized_videos_dir, global_kill_flag) -> "MockCameraGroup":  # type: ignore[reportIncompatibleMethodOverride]
+        paths: list[str | Path] = list(
+            sorted(str(p) for p in Path(synchronized_videos_dir).glob("*.mp4"))
+        )
         if not paths:
             raise FileNotFoundError(
                 f"No .mp4 videos found in {synchronized_videos_dir}"
@@ -89,7 +96,7 @@ class MockCameraGroup(CameraGroup):
         )
 
         # Bypass the (beartyped) dataclass __init__ and set only what we need.
-        self = object.__new__(cls)
+        self: Any = object.__new__(cls)
         self.ipc = _MockCameraGroupIPC(
             global_kill_flag=global_kill_flag,
             group_id=create_camera_group_id(),
@@ -102,7 +109,7 @@ class MockCameraGroup(CameraGroup):
         # mock-only state
         self._video_group = video_group
         self._timebase_mapping = timebase_mapping
-        self._frame_recarrays: dict[CameraIdString, np.recarray] = {}
+        self._frame_recarrays = {}
         return self
 
     # ``id`` and ``camera_ids`` are inherited from CameraGroup (read ipc.group_id
@@ -112,9 +119,10 @@ class MockCameraGroup(CameraGroup):
     def frame_count(self) -> int:
         return self._video_group.frame_count
 
-    def start(self) -> None:
+    async def start(self) -> CameraConfigs:
         # shm is created eagerly in ``create``; nothing to start.
         self.started = True
+        return self.configs
 
     def _recarray_for(self, camera_id: CameraIdString) -> np.recarray:
         """One reusable frame recarray per camera, with camera_info baked in.
@@ -141,6 +149,7 @@ class MockCameraGroup(CameraGroup):
         equals ``frame_index`` and the metadata frame_number matches what the
         aggregator requests (``latest_multiframe_number``).
         """
+        assert self.shm is not None
         for camera_id, helper in self._video_group.videos.items():
             image = helper.read_frame_number(frame_index)
             config = self.configs[camera_id]
@@ -161,8 +170,9 @@ class MockCameraGroup(CameraGroup):
                 frame_rec_array=rec, overwrite=True
             )
 
-    def close(self) -> None:
+    def close(self) -> None:  # type: ignore[reportIncompatibleMethodOverride]
         try:
+            assert self.shm is not None
             self.shm.unlink_and_close()
         finally:
             self._video_group.close()

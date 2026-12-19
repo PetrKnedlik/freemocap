@@ -423,7 +423,7 @@ def extract_roration_translation_vectors(
             if camera_id in row:
                 r = row[camera_id]
                 if "rvec" not in r or "tvec" not in r:
-                    if board is None:
+                    if board is None or cameras is None:
                         raise ValueError(
                             "rvec or tvec not found in rows. "
                             "estimate_pose_rows should have been run before merging, "

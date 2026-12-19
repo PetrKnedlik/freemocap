@@ -1,10 +1,9 @@
-import logging
-
 from fastapi import APIRouter, WebSocket
 
+from skellycam.utilities.skelly_logger import get_logger
 from freemocap.api.websocket.websocket_server import WebsocketServer
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 websocket_router = APIRouter(tags=["Websocket"], prefix="/websocket")
 

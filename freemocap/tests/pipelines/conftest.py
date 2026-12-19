@@ -238,6 +238,7 @@ def test_recording_path(request) -> Path:
         if _SessionInfo.test_recording_error is not None:
             pytest.skip(_SessionInfo.test_recording_error)
         path = _SessionInfo.test_recording_path
+        assert path is not None
 
     videos = sorted((path / "synchronized_videos").glob("*.mp4"))
     logger.info(
@@ -325,7 +326,7 @@ def calibration_toml_path(
     pipeline = posthoc_manager.create_calibration_pipeline(
         recording_info=recording_info,
         calibration_config=PosthocCalibrationPipelineConfig(
-            charuco_board=charuco_board_7x5
+            charucoBoard=charuco_board_7x5
         ),
     )
     logger.info(f"Calibration pipeline created: id={pipeline.id}")
@@ -355,8 +356,8 @@ def posthoc_mocap_output_dir(
     )
     t0 = time.perf_counter()
     config = PosthocMocapPipelineConfig(
-        export_to_blender=False,
-        auto_open_blend_file=False,
+        exportToBlender=False,
+        autoOpenBlendFile=False,
     )
     logger.info(
         "MocapConfig: calibration_toml_path=None (most-recent fallback)  export_to_blender=False"

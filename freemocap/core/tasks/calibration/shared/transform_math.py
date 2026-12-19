@@ -9,6 +9,7 @@ Used by both the anipose and pyceres calibration paths.
 import logging
 import queue
 from collections import Counter, defaultdict
+from typing import cast
 
 import cv2
 import numpy as np
@@ -54,7 +55,7 @@ def get_rtvec(
     """
     rvec, _ = cv2.Rodrigues(M[:3, :3])
     tvec = M[:3, 3]
-    return rvec.ravel(), tvec.ravel()
+    return cast("NDArray[np.float64]", rvec.ravel()), tvec.ravel()
 
 
 def select_matrices_robust(
@@ -113,7 +114,7 @@ def mean_transform(matrices: list[NDArray[np.float64]]) -> NDArray[np.float64]:
     tvecs: list[NDArray[np.float64]] = []
 
     for i, M in enumerate(matrices):
-        rvec = cv2.Rodrigues(M[:3, :3])[0].ravel()
+        rvec = cast("NDArray[np.float64]", cv2.Rodrigues(M[:3, :3])[0].ravel())
         tvec = M[:3, 3]
 
         if rvec.shape != (3,) or tvec.shape != (3,):
@@ -265,7 +266,7 @@ def build_maximum_spanning_tree(
 
     for _ in range(n_nodes - 1):
         if len(edges) == 0:
-            comp_map = {node_ids[k]: v for k, v in components.items()}
+            comp_map = dict(components)
             raise ValueError(
                 f"Cannot build connected calibration graph. "
                 f"Some cameras have no shared board observations. "

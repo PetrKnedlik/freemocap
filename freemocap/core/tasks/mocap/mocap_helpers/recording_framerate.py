@@ -80,7 +80,7 @@ def _framerate_from_stats_json(recording_path: Path) -> tuple[float, Path] | Non
 
 
 def _median_framerate_from_csv(csv_path: Path) -> float | None:
-    values = pd.read_csv(csv_path, usecols=[_FRAMERATE_COLUMN])[
+    values = pd.read_csv(csv_path, usecols=[_FRAMERATE_COLUMN])[  # pyright: ignore[reportArgumentType, reportCallIssue]
         _FRAMERATE_COLUMN
     ].dropna()
     values = values[values > 0]

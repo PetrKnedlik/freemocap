@@ -102,7 +102,11 @@ class BaseNode:
         # before *it* exited -- nothing we do here after the fact changes that.
         for f in dataclasses.fields(self):
             value = getattr(self, f.name, None)
-            if hasattr(value, "close") and hasattr(value, "cancel_join_thread"):
+            if (
+                value is not None
+                and hasattr(value, "close")
+                and hasattr(value, "cancel_join_thread")
+            ):
                 value.close()
                 value.cancel_join_thread()
 

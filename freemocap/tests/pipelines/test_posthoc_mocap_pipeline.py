@@ -65,9 +65,9 @@ def test_posthoc_mocap_specified_calibration_path(
         posthoc_manager,
         recording_info,
         PosthocMocapPipelineConfig(
-            calibration_toml_path=str(calibration_toml_path),
-            export_to_blender=False,
-            auto_open_blend_file=False,
+            calibrationTomlPath=str(calibration_toml_path),
+            exportToBlender=False,
+            autoOpenBlendFile=False,
         ),
     )
     output_dir = test_recording_path / "output_data"

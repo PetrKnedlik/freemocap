@@ -14,11 +14,11 @@ If the relay thread dies from an unhandled exception, it sets the global_kill_fl
 to bring down all processes.
 """
 
-import _thread
 import logging
 import multiprocessing
 import threading
 import time
+from _thread import LockType
 from dataclasses import dataclass, field
 from multiprocessing.sharedctypes import Synchronized
 
@@ -54,7 +54,7 @@ class PubSubRelay:
 
     topics: dict[type[PubSubTopicABC], PubSubTopicABC]
     global_kill_flag: Synchronized
-    _subscriptions_lock: _thread.LockType = field(default_factory=threading.Lock)
+    _subscriptions_lock: LockType = field(default_factory=threading.Lock)
     _stop_event: threading.Event = field(default_factory=threading.Event)
     _thread: threading.Thread | None = field(default=None, init=False)
     _fatal_error: BaseException | None = field(default=None, init=False)

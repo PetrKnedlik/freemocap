@@ -27,6 +27,7 @@ from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -521,13 +522,13 @@ def load_body_positions_from_csv(csv_path) -> dict[str, np.ndarray]:
 
     if {"frame", "keypoint", "x", "y", "z"}.issubset(cols):
         # Long format
-        frames = np.sort(df["frame"].unique())
+        frames = np.sort(np.asarray(df["frame"].unique()))
         n_frames = len(frames)
         frame_to_idx = {int(f): i for i, f in enumerate(frames)}
         positions: dict[str, np.ndarray] = {}
         for keypoint, group in df.groupby("keypoint"):
             arr = np.full((n_frames, 3), np.nan)
-            idx = group["frame"].map(frame_to_idx).to_numpy()
+            idx = cast("pd.Series", group["frame"]).map(frame_to_idx).to_numpy()
             arr[idx, 0] = group["x"].to_numpy()
             arr[idx, 1] = group["y"].to_numpy()
             arr[idx, 2] = group["z"].to_numpy()

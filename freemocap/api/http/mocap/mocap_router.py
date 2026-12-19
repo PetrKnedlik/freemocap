@@ -80,14 +80,14 @@ class ProcessMocapRecordingRequest(BaseModel):
     @classmethod
     def create_test_data_request(cls) -> "ProcessMocapRecordingRequest":
         config = PosthocMocapPipelineConfig(
-            calibration_toml_path=str(
+            calibrationTomlPath=str(
                 Path(FREEMOCAP_TEST_DATA_PATH)
                 / "freemocap_test_data_camera_calibration.toml"
             ),
         )
         return cls(
-            mocap_recording_directory=FREEMOCAP_TEST_DATA_PATH,
-            mocap_config=config,
+            mocapRecordingDirectory=FREEMOCAP_TEST_DATA_PATH,
+            mocapTaskConfig=config,
         )
 
     def to_recording_info(self) -> RecordingInfo:
@@ -235,7 +235,9 @@ async def start_mocap_recording(
 
 
 @mocap_router.post("/recording/stop")
-async def stop_mocap_recording(request: StopMocapRecordingRequest) -> dict[str, bool]:
+async def stop_mocap_recording(
+    request: StopMocapRecordingRequest,
+) -> dict[str, bool | str]:
     """Stop current mocap recording and launch posthoc mocap pipeline."""
     app = get_freemocap_app()
     try:
@@ -437,10 +439,13 @@ async def process_mocap_recording(
     app = get_freemocap_app()
     try:
         recording_info = request.to_recording_info()
+        tracker_config = request.mocap_config.tracker_config
+        if tracker_config is None:
+            raise RuntimeError("mocap_config.tracker_config is not set")
         logger.info(
             f"Processing mocap recording with detector_type='{request.mocap_config.detector_type}', "
-            f"tracker_config stages: {[s.name for s in request.mocap_config.tracker_config.stages]}, "
-            f"keypoint_detectors: {[[d.detector_type for d in s.keypoint_detectors] for s in request.mocap_config.tracker_config.stages]}"
+            f"tracker_config stages: {[s.name for s in tracker_config.stages]}, "
+            f"keypoint_detectors: {[[d.detector_type for d in s.keypoint_detectors] for s in tracker_config.stages]}"
         )
         pipeline = await app.create_posthoc_mocap_pipeline(
             recording_info=recording_info,

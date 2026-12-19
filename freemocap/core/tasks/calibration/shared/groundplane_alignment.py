@@ -76,6 +76,7 @@ def apply_groundplane_to_cameras(
         result.append(
             CameraModel(
                 id=cam.id,
+                index=cam.index,
                 image_size=cam.image_size,
                 intrinsics=cam.intrinsics,
                 extrinsics=CameraExtrinsics(

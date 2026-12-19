@@ -8,8 +8,7 @@ and overwrites intrinsics fields per `camera_model_solver_ops`.
 from __future__ import annotations
 
 import logging
-import multiprocessing.synchronize  # noqa: TC003
-from typing import Any
+from typing import Any, Literal
 
 import cv2
 import numpy as np
@@ -77,8 +76,7 @@ def triangulate(
     points: NDArray[np.float64],
     undistort: bool = True,
     use_outlier_rejection: bool = True,
-    kill_event: multiprocessing.synchronize.Event | None = None,
-) -> NDArray[np.float64] | None:
+) -> NDArray[np.float64]:
     """Triangulate a (num_cameras, N, 2) image-point array to (N, 3) world points."""
     from freemocap.core.tasks.triangulation.helpers.triangulation_config import (
         TriangulationConfig,
@@ -95,13 +93,10 @@ def triangulate(
         points = points.reshape(-1, 1, 2)
         one_point = True
 
-    if kill_event is not None and kill_event.is_set():
-        return None
-
     triangulator = _make_triangulator(cameras)
     result = triangulator.triangulate(
         data2d=points,
-        config=TriangulationConfig(use_outlier_rejection=use_outlier_rejection),
+        config=TriangulationConfig(useOutlierRejection=use_outlier_rejection),
         assume_undistorted_normalized=not undistort,
     )
     out = result.points_3d
@@ -156,6 +151,22 @@ def average_error(
     return float(np.median(errors)) if median else float(np.mean(errors))
 
 
+def _per_point_errors(
+    cameras: list[CameraModel],
+    points_2d: NDArray[np.float64],
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    points_3d = triangulate(cameras, points_2d)
+    errors_full = reprojection_error(cameras, points_3d, points_2d, mean=False)
+    errors_norm = reprojection_error(cameras, points_3d, points_2d, mean=True)
+    if not isinstance(errors_full, np.ndarray) or not isinstance(
+        errors_norm, np.ndarray
+    ):
+        raise ValueError(
+            f"Expected (num_cameras, N, 2) points, got shape {points_2d.shape}"
+        )
+    return errors_full, errors_norm
+
+
 # =============================================================================
 # BUNDLE ADJUSTMENT
 # =============================================================================
@@ -202,9 +213,7 @@ def iterative_bundle_adjustment(
         points_2d, board_observations = resample_points(
             points_2d_full, board_observations_full, num_samples=num_samples_full
         )
-        points_3d = triangulate(cameras, points_2d)
-        errors_full = reprojection_error(cameras, points_3d, points_2d, mean=False)
-        errors_norm = reprojection_error(cameras, points_3d, points_2d, mean=True)
+        errors_full, errors_norm = _per_point_errors(cameras, points_2d)
 
         error_dict = get_error_dict(errors_full)
         max_error = 0
@@ -244,9 +253,7 @@ def iterative_bundle_adjustment(
     points_2d, board_observations = resample_points(
         points_2d_full, board_observations_full, num_samples=num_samples_full
     )
-    points_3d = triangulate(cameras, points_2d)
-    errors_full = reprojection_error(cameras, points_3d, points_2d, mean=False)
-    errors_norm = reprojection_error(cameras, points_3d, points_2d, mean=True)
+    errors_full, errors_norm = _per_point_errors(cameras, points_2d)
     error_dict = get_error_dict(errors_full)
 
     max_error = 0
@@ -275,7 +282,7 @@ def bundle_adjust(
     cameras: list[CameraModel],
     points_2d: NDArray[np.float64],
     board_observations: BoardObservations,
-    loss: str = "linear",
+    loss: Literal["linear", "soft_l1", "huber", "cauchy", "arctan"] = "linear",
     threshold: float = 50,
     ftol: float = 1e-4,
     max_nfev: int = 1000,
@@ -402,6 +409,8 @@ def _error_fun_bundle(
 
     # -- Board-object constraint residuals (unchanged logic) --
     ids = board_observations.corner_ids_map
+    if ids is None:
+        raise ValueError("corner_ids_map must be set before bundle adjustment")
     objp = board_observations.object_points
     min_scale = np.min(objp[objp > 0])
     num_boards = int(np.max(ids)) + 1
@@ -435,6 +444,8 @@ def _jac_sparsity_bundle(
     good = ~np.isnan(points_2d)
 
     ids = board_observations.corner_ids_map
+    if ids is None:
+        raise ValueError("corner_ids_map must be set before bundle adjustment")
     num_boards = int(np.max(ids)) + 1
     total_board_params = num_boards * 6
 
@@ -503,6 +514,8 @@ def _initialize_params_bundle(
     points_3d = triangulate(cameras, points_2d)
 
     ids = board_observations.corner_ids_map
+    if ids is None:
+        raise ValueError("corner_ids_map must be set before bundle adjustment")
     num_boards = int(np.max(ids[~np.isnan(ids)])) + 1
     total_board_params = num_boards * 6
 

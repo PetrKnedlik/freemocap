@@ -6,6 +6,7 @@ Includes smart frame reading and caching.
 import json
 import logging
 from collections import OrderedDict
+from collections.abc import Sequence
 from pathlib import Path
 
 import cv2
@@ -177,6 +178,7 @@ class VideoHelper(BaseModel):
             frame_count=frame_count,
             fourcc=fourcc,
             duration_seconds=duration_seconds,
+            end_frame=frame_count,
         )
 
         # Create cache
@@ -391,7 +393,7 @@ class VideoGroupHelper(BaseModel):
 
     @classmethod
     def from_video_paths(
-        cls, video_paths: list[str | Path], close_videos: bool = True
+        cls, video_paths: Sequence[str | Path], close_videos: bool = True
     ) -> "VideoGroupHelper":
         """Create VideoGroupHelper from a list of video file paths.
 

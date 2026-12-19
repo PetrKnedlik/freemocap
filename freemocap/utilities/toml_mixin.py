@@ -38,13 +38,14 @@ class TomlMixin:
         class MyModel(BaseModel, TomlMixin): ...
     """
 
-    def model_dump_toml(self: BaseModel) -> str:
+    def model_dump_toml(self) -> str:
         """Serialize model to a TOML string."""
+        if not isinstance(self, BaseModel):
+            raise TypeError(f"{type(self).__name__} must subclass BaseModel")
         data = self.model_dump(mode="python")
-        data = numpy_to_python(data)
-        return toml.dumps(data)
+        return toml.dumps({k: numpy_to_python(v) for k, v in data.items()})
 
-    def model_dump_toml_file(self: BaseModel, path: Path) -> None:
+    def model_dump_toml_file(self, path: Path) -> None:
         """Serialize model to a TOML file."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -54,6 +55,8 @@ class TomlMixin:
     def model_validate_toml(cls, toml_string: str) -> Self:
         """Deserialize model from a TOML string."""
         data = toml.loads(toml_string)
+        if not issubclass(cls, BaseModel):
+            raise TypeError(f"{cls.__name__} must subclass BaseModel")
         return cls.model_validate(data)
 
     @classmethod
@@ -63,4 +66,6 @@ class TomlMixin:
         if not path.is_file():
             raise FileNotFoundError(f"TOML file not found: {path}")
         data = toml.load(path)
+        if not issubclass(cls, BaseModel):
+            raise TypeError(f"{cls.__name__} must subclass BaseModel")
         return cls.model_validate(data)

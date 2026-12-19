@@ -1,3 +1,5 @@
+from typing import cast
+
 import cv2
 import numpy as np
 from freemocap.utilities.toml_mixin import TomlMixin
@@ -40,7 +42,7 @@ class CameraExtrinsics(BaseModel, TomlMixin):
     def rodrigues_vector(self) -> NDArray[np.float64]:
         """3-element Rodrigues rotation vector (for OpenCV compatibility)."""
         rvec, _ = cv2.Rodrigues(self.rotation_matrix)
-        return rvec.ravel()
+        return cast("NDArray[np.float64]", rvec.ravel())
 
     @property
     def world_position(self) -> NDArray[np.float64]:

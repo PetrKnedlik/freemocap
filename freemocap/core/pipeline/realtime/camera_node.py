@@ -53,6 +53,8 @@ def _build_charuco_tracker_from_config(node_config: CameraNodeConfig):
     )
     from freemocap.core.tracking.tracker_factory import build_charuco_tracker
 
+    if node_config.charuco_tracker_config is None:
+        raise RuntimeError("CameraNodeConfig.charuco_tracker_config is not set")
     board_def = CharucoBoardDefinition.create_letter_size_5x3()
     for stage in node_config.charuco_tracker_config.stages:
         for kp_det in stage.keypoint_detectors:

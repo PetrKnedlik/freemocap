@@ -6,6 +6,8 @@ to its anthropometric seed whenever the window is empty. No trust region, no
 agreement gating, no error weighting: a plain rolling median.
 """
 
+from typing import Any
+
 import numpy as np
 
 from freemocap.core.tasks.mocap.rigid_body.online_segment_lengths import (
@@ -14,7 +16,7 @@ from freemocap.core.tasks.mocap.rigid_body.online_segment_lengths import (
 
 
 def _make(**overrides) -> RollingBoneLengths:
-    kwargs = dict(
+    kwargs: dict[str, Any] = dict(
         bone_seeds={"a->b": 100.0, "b->c": 80.0},
         window_s=10.0,
     )

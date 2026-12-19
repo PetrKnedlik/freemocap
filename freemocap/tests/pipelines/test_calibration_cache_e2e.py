@@ -252,7 +252,7 @@ class TestCalibrationCacheE2E:
             )
 
         t0 = time.perf_counter()
-        config = PosthocCalibrationPipelineConfig(charuco_board=charuco_board_7x5)
+        config = PosthocCalibrationPipelineConfig(charucoBoard=charuco_board_7x5)
         pipeline = posthoc_manager.create_calibration_pipeline(
             recording_info=recording_info,
             calibration_config=config,
@@ -289,7 +289,7 @@ class TestCalibrationCacheE2E:
 
         try:
             t0 = time.perf_counter()
-            config = PosthocCalibrationPipelineConfig(charuco_board=charuco_board_7x5)
+            config = PosthocCalibrationPipelineConfig(charucoBoard=charuco_board_7x5)
             pipeline = posthoc_manager.create_calibration_pipeline(
                 recording_info=recording_info,
                 calibration_config=config,

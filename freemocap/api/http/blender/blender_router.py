@@ -163,6 +163,11 @@ def export_to_blender_endpoint(
             )
         if request.blender_exe_path is None:
             request.blender_exe_path = get_best_guess_of_blender_path()
+        if request.blender_exe_path is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Blender executable not found, set blender_exe_path",
+            )
         blender_exe = Path(request.blender_exe_path)
         if not blender_exe.is_file():
             raise HTTPException(

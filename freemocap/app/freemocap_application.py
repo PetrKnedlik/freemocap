@@ -205,7 +205,7 @@ class FreemocapApplication:
                         images_bytearray=image_bytes,
                         multiframe_timestamp=mf_timestamp,
                         frontend_payload=FrontendPayload(
-                            camera_group_id=cg_id, frame_number=frame_number
+                            camera_group_id=cg_id, frame_number=int(frame_number)
                         ),
                     )
                 )

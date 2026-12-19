@@ -11,11 +11,12 @@ Pure numpy + cv2 (for undistortion). No aniposelib coupling.
 import itertools
 import logging
 from pathlib import Path
+from typing import cast
 
 import cv2
 import numpy as np
 from numpy.typing import NDArray
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, model_validator
 from skellycam.core.types.type_overloads import CameraIdString
 
 from freemocap.core.tasks.calibration.shared.camera_model import CameraModel
@@ -51,7 +52,7 @@ def _undistort_points_for_camera(
     K = camera.intrinsics.to_camera_matrix()
     dist = camera.intrinsics.to_dist_coeffs()
     undistorted = cv2.undistortPoints(pts, K, dist)
-    return undistorted.reshape(-1, 2)
+    return cast("NDArray[np.float64]", undistorted.reshape(-1, 2))
 
 
 class Triangulator(BaseModel):
@@ -61,12 +62,12 @@ class Triangulator(BaseModel):
 
     cameras: list[CameraModel]
 
-    _extrinsics_mats: NDArray[np.float64] | None = None
+    _extrinsics_mats: NDArray[np.float64] = PrivateAttr()
     # Cached per-camera cv2 inputs (computed once at construction, not on every project() call)
-    _rvecs: list | None = None  # list of (3,1) Rodrigues vectors
-    _tvecs: list | None = None  # list of (3,) translation vectors
-    _Ks: list | None = None  # list of (3,3) camera matrices
-    _dists: list | None = None  # list of distortion coefficient arrays
+    _rvecs: list = PrivateAttr()  # list of (3,1) Rodrigues vectors
+    _tvecs: list = PrivateAttr()  # list of (3,) translation vectors
+    _Ks: list = PrivateAttr()  # list of (3,3) camera matrices
+    _dists: list = PrivateAttr()  # list of distortion coefficient arrays
 
     @model_validator(mode="after")
     def _precompute(self) -> "Triangulator":
@@ -572,7 +573,7 @@ class Triangulator(BaseModel):
         out = np.linalg.norm(diff, axis=2)  # (n_cameras, n_flat)
         nan_mask = (
             np.isnan(data2d_normalized_flat).any(axis=2)
-            | np.isnan(points_3d_flat).any(axis=1)[None, :]
+            | np.any(np.isnan(points_3d_flat), axis=1)[None, :]
         )
         out[nan_mask] = np.nan
         return out

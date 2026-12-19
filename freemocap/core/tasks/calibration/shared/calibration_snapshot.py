@@ -41,21 +41,21 @@ def promote_snapshot(recording_folder_path: str | Path) -> None:
 def camera_shift_px(
     reference: np.ndarray, current: np.ndarray
 ) -> tuple[float | None, int]:
-    orb = cv2.ORB_create(nfeatures=3000)
-    kp_ref, des_ref = orb.detectAndCompute(_grey(reference), None)
-    kp_cur, des_cur = orb.detectAndCompute(_grey(current), None)
+    orb = cv2.ORB.create(nfeatures=3000)
+    kp_ref, des_ref = orb.detectAndCompute(_grey(reference), None)  # pyright: ignore[reportCallIssue, reportArgumentType]
+    kp_cur, des_cur = orb.detectAndCompute(_grey(current), None)  # pyright: ignore[reportCallIssue, reportArgumentType]
     if des_ref is None or des_cur is None:
         return None, 0
     matches = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(des_ref, des_cur)
     if len(matches) < MIN_INLIERS:
         return None, len(matches)
-    src = np.float32([kp_ref[m.queryIdx].pt for m in matches])
-    dst = np.float32([kp_cur[m.trainIdx].pt for m in matches])
+    src = np.array([kp_ref[m.queryIdx].pt for m in matches], dtype=np.float32)
+    dst = np.array([kp_cur[m.trainIdx].pt for m in matches], dtype=np.float32)
     transform, inliers = cv2.estimateAffinePartial2D(
         src, dst, method=cv2.RANSAC, ransacReprojThreshold=3.0
     )
     n_inliers = int(inliers.sum()) if inliers is not None else 0
-    if transform is None or n_inliers < MIN_INLIERS:
+    if transform is None or inliers is None or n_inliers < MIN_INLIERS:
         return None, n_inliers
     moved = (
         src[inliers.ravel() == 1] @ transform[:, :2].T
@@ -101,7 +101,9 @@ if __name__ == "__main__":
     )
     shift_same, _ = camera_shift_px(scene, scene)
     assert shift_same is not None and shift_same < 0.5, shift_same
-    shifted = cv2.warpAffine(scene, np.float32([[1, 0, 12], [0, 1, -7]]), (1280, 720))
+    shifted = cv2.warpAffine(
+        scene, np.array([[1, 0, 12], [0, 1, -7]], dtype=np.float32), (1280, 720)
+    )
     shift_moved, _ = camera_shift_px(scene, shifted)
     assert shift_moved is not None and abs(shift_moved - np.hypot(12, 7)) < 1.5, (
         shift_moved

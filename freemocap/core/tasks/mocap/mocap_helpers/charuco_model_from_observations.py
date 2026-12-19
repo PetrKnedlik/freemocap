@@ -7,6 +7,7 @@ then interpolates, filters, and saves the result.
 
 import logging
 from pathlib import Path
+from typing import cast
 
 from skellyforge.post_processing.filters.apply_filter import filter_trajectory
 from skellyforge.post_processing.filters.filter_config import FilterConfig
@@ -67,11 +68,11 @@ def charuco_model_from_observations(
         raise ValueError(
             "Provide either triangulator or calibration_toml_path, not both."
         )
-    if triangulator is None and calibration_toml_path is None:
-        raise ValueError("Must provide either triangulator or calibration_toml_path.")
     if calibration_toml_path is not None:
         calibration = CalibrationResult.load_anipose_toml(Path(calibration_toml_path))
         triangulator = Triangulator.from_calibration_result(calibration=calibration)
+    elif triangulator is None:
+        raise ValueError("Must provide either triangulator or calibration_toml_path.")
 
     Path(output_data_folder).mkdir(parents=True, exist_ok=True)
 
@@ -120,10 +121,13 @@ def charuco_model_from_observations(
             f"Unsupported board definition: x: {board_def.squares_x}, y: {board_def.squares_y}"
         )
 
-    charuco_model = Board.from_tracked_points_numpy_array(
-        name=name,
-        model_info=model_info,
-        tracked_points_numpy_array=filtered_trajectory_3d.triangulated_data,
+    charuco_model = cast(
+        "Board",
+        Board.from_tracked_points_numpy_array(
+            name=name,
+            model_info=model_info,
+            tracked_points_numpy_array=filtered_trajectory_3d.triangulated_data,
+        ),
     )
 
     charuco_model.save_out_numpy_data(output_data_folder)

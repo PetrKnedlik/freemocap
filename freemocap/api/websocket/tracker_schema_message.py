@@ -10,6 +10,7 @@ without hardcoding any tracker schema.
 from typing import Any
 
 import msgspec
+from skellyforge.skellymodels.utils.types import SegmentConnection
 
 from freemocap.api.websocket.websocket_message_types import WebsocketMessageType
 from freemocap.core.tracking.tracker_definitions import (
@@ -35,8 +36,8 @@ def _build_canonical_schema(
     *,
     name: str,
     landmark_names: list[str],
-    segment_connections: dict[str, dict[str, str]] | None,
-) -> TrackerDefinition | None:
+    segment_connections: dict[str, SegmentConnection] | None,
+) -> TrackerDefinition:
     """Build a ``TrackerDefinition`` from canonical anatomical data."""
     connections: tuple[tuple[str, str], ...] = ()
     if segment_connections is not None:
