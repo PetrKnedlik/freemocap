@@ -30,9 +30,10 @@ def shoulder_correction(
     )
     signed = signed[np.isfinite(signed)]
     if not len(signed):
-        raise ValueError(
-            "No frames with hips, shoulders and head to level the shoulders"
+        print(
+            "upright_shoulders: no frames with hips, shoulders and head, skipping shoulder correction"
         )
+        return 0.0, hips, axis
     angle = float(np.median(signed))
     limit = np.radians(MAX_CORRECTION_DEG)
     return float(np.clip(angle, -limit, limit)), hips, axis
@@ -59,22 +60,27 @@ def upright_shoulders(handler) -> float:
         g("right_shoulder"),
         (g("left_ear") + g("right_ear")) / 2,
     )
+    if angle == 0.0:
+        return angle
+    ok = np.isfinite(hips).all(1) & np.isfinite(axis).all(1)
     data = handler.freemocap_data
     body = data.body.data
     arm_ids = [
         handler.body_names.index(n) for n in ARM_MARKERS if n in handler.body_names
     ]
-    body[:, arm_ids] = rotate_about(body[:, arm_ids], hips, axis, angle)
+    body[np.ix_(ok, arm_ids)] = rotate_about(
+        body[np.ix_(ok, arm_ids)], hips[ok], axis[ok], angle
+    )
     names = handler.body_names
     shoulders = (
         body[:, names.index("left_shoulder")] + body[:, names.index("right_shoulder")]
     ) / 2
     if "neck_center" in names:
-        body[:, names.index("neck_center")] = shoulders
+        body[ok, names.index("neck_center")] = shoulders[ok]
     if "trunk_center" in names:
-        body[:, names.index("trunk_center")] = (shoulders + hips) / 2
+        body[ok, names.index("trunk_center")] = (shoulders[ok] + hips[ok]) / 2
     for hand in data.hands.values():
-        hand.data = rotate_about(hand.data, hips, axis, angle)
+        hand.data[ok] = rotate_about(hand.data[ok], hips[ok], axis[ok], angle)
     print(
         f"upright_shoulders: rotated shoulders, arms and hands {np.degrees(angle):+.1f} deg about the hips"
     )
@@ -82,6 +88,8 @@ def upright_shoulders(handler) -> float:
 
 
 if __name__ == "__main__":
+    from types import SimpleNamespace
+
     n = 50
     rng = np.random.default_rng(0)
     yaw = rng.uniform(-np.pi, np.pi, n)
@@ -102,4 +110,47 @@ if __name__ == "__main__":
     assert np.isclose(np.degrees(angle), 10, atol=1e-6), np.degrees(angle)
     fixed = rotate_about(sh_mid[:, None], pivot, axis, angle)[:, 0]
     assert np.allclose(_unit(fixed - pivot), up, atol=1e-9)
+    fixed_names = [
+        "left_hip",
+        "right_hip",
+        "left_shoulder",
+        "right_shoulder",
+        "left_ear",
+        "right_ear",
+        "neck_center",
+        "trunk_center",
+    ]
+    names = fixed_names + [m for m in ARM_MARKERS if m not in fixed_names]
+    body = np.repeat(sh_mid[:, None], len(names), axis=1)
+    body[:, names.index("left_hip")] = hips + 100 * left
+    body[:, names.index("right_hip")] = hips - 100 * left
+    body[:, names.index("left_shoulder")] = sh_mid + 150 * left
+    body[:, names.index("right_shoulder")] = sh_mid - 150 * left
+    body[:, names.index("left_ear")] = head + 80 * left
+    body[:, names.index("right_ear")] = head - 80 * left
+    body[:, names.index("neck_center")] = sh_mid
+    body[:, names.index("trunk_center")] = (sh_mid + hips) / 2
+    handler = SimpleNamespace(
+        body_names=names,
+        freemocap_data=SimpleNamespace(body=SimpleNamespace(data=body), hands={}),
+        get_trajectory=lambda k: body[:, names.index(k)],
+    )
+    body[0, names.index("left_hip")] = np.nan
+    arm_ids = [names.index(m) for m in ARM_MARKERS]
+    frame0_arms = body[0, arm_ids].copy()
+    angle2 = upright_shoulders(handler)
+    assert np.isclose(np.degrees(angle2), 10, atol=1e-6)
+    assert np.array_equal(body[0, arm_ids], frame0_arms)
+    assert np.isfinite(body[0, arm_ids]).all()
+    neck = body[1:, names.index("neck_center")]
+    assert np.allclose(_unit(neck - hips), up, atol=1e-9)
+    assert np.allclose(body[1:, names.index("trunk_center")], (neck + hips) / 2)
+    nan_angle, _, _ = shoulder_correction(
+        hips + 100 * left,
+        hips - 100 * left,
+        sh_mid + 150 * left,
+        sh_mid - 150 * left,
+        np.full_like(head, np.nan),
+    )
+    assert nan_angle == 0.0
     print("upright_shoulders self-check OK")
