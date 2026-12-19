@@ -154,7 +154,7 @@ def bake_rig_action(
             channels[bi] = [
                 ("rotation_quaternion", rot[lo:hi, bi], 2 * math.degrees(1))
             ]
-            if np.ptp(loc[:, bi], axis=0).max() > 1e-5:
+            if pb.parent is None:
                 channels[bi].append(("location", loc[lo:hi, bi], 100.0))
             x = np.concatenate([c[1] for c in channels[bi]], axis=1)
             scale = np.concatenate([np.full(c[1].shape[1], c[2]) for c in channels[bi]])
@@ -162,6 +162,10 @@ def bake_rig_action(
         for bi, pb in keyed:
             list(write_keys(action, pb, channels[bi], np.arange(hi - lo), frame_arr))
         floor = evaluate(frame_arr, lo)
+        print(
+            f"bake_rig_action: {name}: rotation-only drift from tracked pose "
+            f"max {floor[:, ends].max():.1f} mm, mean {floor[:, ends].mean():.1f} mm"
+        )
         changed = set(kept)
         worst = 0.0
         # Per-curve thinning lets pelvis/thigh errors add up at the feet, so key
