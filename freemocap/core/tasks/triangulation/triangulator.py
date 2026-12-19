@@ -263,7 +263,7 @@ class Triangulator(BaseModel):
             )  # (n_batch, 3)
 
             if config.use_outlier_rejection:
-                logger.info(
+                logger.debug(
                     "Using outlier rejection with target reprojection error %.4f",
                     config.target_reprojection_error,
                 )

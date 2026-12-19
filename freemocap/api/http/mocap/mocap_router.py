@@ -47,7 +47,7 @@ class StartMocapRecordingRequest(BaseModel):
 
     def to_recording_info(self) -> RecordingInfo:
         recording_dir = Path(self.mocap_recording_directory).expanduser()
-        recording_name = recording_dir.stem
+        recording_name = recording_dir.name
 
         return RecordingInfo(
             recording_directory=str(recording_dir.parent),
@@ -94,7 +94,7 @@ class ProcessMocapRecordingRequest(BaseModel):
         recording_dir = Path(self.mocap_recording_directory).expanduser()
         return RecordingInfo(
             recording_directory=str(recording_dir.parent),
-            recording_name=recording_dir.stem,
+            recording_name=recording_dir.name,
             mic_device_index=-1,
         )
 
@@ -261,7 +261,7 @@ async def stop_mocap_recording(
 
 
 @mocap_router.post("/recording/check_sync")
-async def check_video_sync(request: CheckVideoSyncRequest) -> CheckVideoSyncResponse:
+def check_video_sync(request: CheckVideoSyncRequest) -> CheckVideoSyncResponse:
     """Check whether a set of externally-recorded videos share a frame count (i.e. are synchronized)."""
     if not request.video_paths:
         raise HTTPException(status_code=400, detail="No video files provided")
@@ -269,7 +269,7 @@ async def check_video_sync(request: CheckVideoSyncRequest) -> CheckVideoSyncResp
 
 
 @mocap_router.post("/recording/synchronize", status_code=201)
-async def synchronize_videos(
+def synchronize_videos(
     request: SynchronizeVideosRequest,
 ) -> SynchronizeVideosStartResponse:
     """Start a background job that aligns/trims a group of videos to a shared frame count.
@@ -327,7 +327,7 @@ async def get_synchronize_result(job_id: str) -> SyncResult:
 
 
 @mocap_router.post("/recording/import")
-async def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
+def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
     """Create a new recording folder from externally-recorded videos.
 
     If `sync_job_id` is set, copies the *synchronized* output of that completed sync
@@ -409,6 +409,7 @@ async def import_videos(request: ImportVideosRequest) -> ImportVideosResponse:
                     )
                 shutil.copy2(src, synchronized_videos_dir / src.name)
     except Exception as e:
+        shutil.rmtree(synchronized_videos_dir, ignore_errors=True)
         logger.exception(f"Error importing videos into {recording_path}: {e}")
         if isinstance(e, HTTPException):
             raise

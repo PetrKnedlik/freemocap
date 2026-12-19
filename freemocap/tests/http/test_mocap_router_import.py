@@ -128,6 +128,40 @@ class TestImportVideos:
             "synchronized_videos"
         ]
 
+    def test_failed_import_cleans_up_and_allows_retry(
+        self, tmp_path, client, monkeypatch
+    ):
+        source_dir = tmp_path / "source"
+        source_dir.mkdir()
+        video_a = _make_video_file(source_dir, "cam0.mp4")
+        video_b = _make_video_file(source_dir, "cam1.mp4")
+        payload = {
+            "videoPaths": [str(video_a), str(video_b)],
+            "recordingName": "retry_import",
+            "baseDirectory": str(tmp_path / "recordings"),
+        }
+        real_copy2 = mocap_router_module.shutil.copy2
+        calls = []
+
+        def flaky_copy2(src, dst, *args, **kwargs):
+            calls.append(src)
+            if len(calls) == 2:
+                raise OSError("disk full")
+            return real_copy2(src, dst, *args, **kwargs)
+
+        monkeypatch.setattr(mocap_router_module.shutil, "copy2", flaky_copy2)
+
+        failed = client.post("/mocap/recording/import", json=payload)
+
+        assert failed.status_code == 500
+        recording_path = tmp_path / "recordings" / "retry_import"
+        assert not (recording_path / "synchronized_videos").exists()
+
+        monkeypatch.undo()
+
+        retry = client.post("/mocap/recording/import", json=payload)
+        assert retry.status_code == 200
+
     def test_import_rejects_existing_recording_with_videos(self, tmp_path, client):
         source_dir = tmp_path / "source"
         source_dir.mkdir()

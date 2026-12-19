@@ -175,6 +175,12 @@ export function useServerPanel(): ServerPanelState {
 
     // ── Server actions ──
 
+    const applyStartedPort = useCallback((port: number) => {
+        setServerPort(port);
+        setPortDraft(String(port));
+        updateServerConnection(serverHost, port);
+    }, [serverHost, updateServerConnection]);
+
     const startServer = useCallback(async () => {
         if (!isElectron || !api) return;
         if (serverLaunchingRef.current) return;
@@ -183,7 +189,7 @@ export function useServerPanel(): ServerPanelState {
         setError(null);
         try {
             try {
-                await api.pythonServer.start.mutate({ exePath: selectedExePath || null });
+                applyStartedPort(await api.pythonServer.start.mutate({ exePath: selectedExePath || null }));
             } catch (err) {
                 if (selectedExePath) {
                     // Stored path exists on disk but failed to actually launch (stale
@@ -191,7 +197,7 @@ export function useServerPanel(): ServerPanelState {
                     // and let the backend auto-detect a valid candidate instead.
                     console.warn('Stored executable path failed to launch, clearing and retrying with auto-detection:', err);
                     setSelectedExePath('');
-                    await api.pythonServer.start.mutate({ exePath: null });
+                    applyStartedPort(await api.pythonServer.start.mutate({ exePath: null }));
                 } else {
                     throw err;
                 }
@@ -204,7 +210,7 @@ export function useServerPanel(): ServerPanelState {
             setServerLoading(false);
             serverLaunchingRef.current = false;
         }
-    }, [isElectron, api, selectedExePath, pollServerStatus]);
+    }, [isElectron, api, selectedExePath, pollServerStatus, applyStartedPort]);
 
     const stopServer = useCallback(async () => {
         if (!isElectron || !api) return;
@@ -231,12 +237,12 @@ export function useServerPanel(): ServerPanelState {
             await api.pythonServer.stop.mutate();
             await new Promise((resolve) => setTimeout(resolve, 500));
             try {
-                await api.pythonServer.start.mutate({ exePath: selectedExePath || null });
+                applyStartedPort(await api.pythonServer.start.mutate({ exePath: selectedExePath || null }));
             } catch (err) {
                 if (selectedExePath) {
                     console.warn('Stored executable path failed to launch, clearing and retrying with auto-detection:', err);
                     setSelectedExePath('');
-                    await api.pythonServer.start.mutate({ exePath: null });
+                    applyStartedPort(await api.pythonServer.start.mutate({ exePath: null }));
                 } else {
                     throw err;
                 }
@@ -248,7 +254,7 @@ export function useServerPanel(): ServerPanelState {
         } finally {
             setServerLoading(false);
         }
-    }, [isElectron, api, selectedExePath, pollServerStatus, disconnect]);
+    }, [isElectron, api, selectedExePath, pollServerStatus, disconnect, applyStartedPort]);
 
     // ── Initial load + polling ──
 

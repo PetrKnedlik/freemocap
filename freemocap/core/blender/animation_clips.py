@@ -1,9 +1,11 @@
 import json
+import threading
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 CLIPS_FILE_NAME = "clips.json"
+_save_lock = threading.Lock()
 
 
 class AnimationClip(BaseModel):
@@ -57,6 +59,7 @@ def load_clips(recording_folder_path: str | Path) -> AnimationClips:
 def save_clips(recording_folder_path: str | Path, clips: AnimationClips) -> Path:
     path = clips_path(recording_folder_path)
     tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(clips.model_dump(), indent=2), encoding="utf-8")
-    tmp.replace(path)
+    with _save_lock:
+        tmp.write_text(json.dumps(clips.model_dump(), indent=2), encoding="utf-8")
+        tmp.replace(path)
     return path
