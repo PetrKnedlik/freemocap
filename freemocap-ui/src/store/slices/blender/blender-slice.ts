@@ -1,6 +1,7 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {RootState} from '@/store/types';
 import {detectBlender, exportRecordingToBlender, openRecordingInBlender} from './blender-thunks';
+import {loadFromStorage} from '@/store/persistence';
 
 export interface BlenderState {
     blenderExePath: string | null;
@@ -14,7 +15,7 @@ export interface BlenderState {
 }
 
 const initialState: BlenderState = {
-    blenderExePath: null,
+    blenderExePath: loadFromStorage<string | null>('blender.exePath', null),
     detectedBlenderExePath: null,
     isExporting: false,
     isDetecting: false,

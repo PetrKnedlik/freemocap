@@ -40,11 +40,12 @@ def raw_frame_at(even_frame: int, times: np.ndarray, fps: float = TARGET_FPS) ->
     return int(round(np.interp(t, times, np.arange(len(times)))))
 
 
-def retime_videos(times: np.ndarray, frame_start: int, frame_count: int) -> int:
-    import bpy
-
+def retime_videos(
+    times: np.ndarray, frame_start: int, frame_count: int, objects
+) -> int:
     keyed = 0
-    for mat in bpy.data.materials:
+    materials = {s.material for o in objects for s in o.material_slots if s.material}
+    for mat in materials:
         if not mat.use_nodes:
             continue
         for node in mat.node_tree.nodes:

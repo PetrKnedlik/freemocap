@@ -17,6 +17,7 @@ class RecordingNotes(BaseModel):
 
     label: str = ""
     processed: bool = False
+    reference_video: str = ""
 
 
 def load_notes(recording_folder_path: str | Path) -> RecordingNotes:

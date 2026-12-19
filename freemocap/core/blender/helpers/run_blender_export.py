@@ -89,6 +89,7 @@ def run_blender_export(
 
     blender_export_config_input = dict(blender_export_config_input or {})
     rig_action_input = blender_export_config_input.pop("rig_action", {})
+    reference_video = blender_export_config_input.pop("reference_video", "")
     config = addon_config.load_parameters_config_from_dict(blender_export_config_input)
 
     ajc27_run_as_main_function(
@@ -100,8 +101,22 @@ def run_blender_export(
     import bpy
 
     scene = bpy.context.scene
-    if resampled:
-        retimed = retime_videos(times, scene.frame_start, resampled[0])
+    videos_parent = bpy.data.objects.get("videos_parent")
+    videos = sorted(
+        videos_parent.children if videos_parent else [],
+        key=lambda o: (o.name.rsplit("idx-", 1)[-1], o.name),
+    )
+    kept = next((v for v in videos if f".id-{reference_video}." in v.name), None)
+    if reference_video and kept is None:
+        print(f"No video for camera {reference_video!r}, keeping the first one")
+    kept = kept or (videos[0] if videos else None)
+    kept_name = kept.name if kept is not None else None
+    if kept is not None:
+        print(f"Keeping reference video {kept_name}")
+    if resampled and kept is not None:
+        retimed = retime_videos(
+            times, scene.frame_start, resampled[0], [kept, *kept.children_recursive]
+        )
         print(f"Retimed {retimed} reference videos to the even {TARGET_FPS} fps timing")
 
     if bpy.app.version < (4, 4, 0):
@@ -112,17 +127,12 @@ def run_blender_export(
     from bake_rig_action import bake_rig_action
 
     bake_rig_action(**rig_action_input)
-    videos_parent = bpy.data.objects.get("videos_parent")
-    videos = sorted(
-        (c.name for c in videos_parent.children) if videos_parent else [],
-        key=lambda name: name.rsplit("idx-", 1)[-1],
-    )
     for name in [
         "rigid_body_meshes_parent",
         "empties_parent",
         "center_of_mass",
         "ground_plane",
-        *videos[1:],
+        *(v.name for v in videos if v.name != kept_name),
     ]:
         obj = bpy.data.objects.get(name)
         if obj is not None:

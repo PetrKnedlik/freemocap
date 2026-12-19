@@ -20,6 +20,7 @@ from freemocap.system.recording_status.recording_status import (
     detect_blender_input_detector,
 )
 from freemocap.system.default_paths import get_blend_export_path
+from freemocap.system.recording_status.recording_notes import load_notes
 from freemocap.utilities.open_file import open_file
 
 logger = logging.getLogger(__name__)
@@ -87,6 +88,9 @@ def export_to_blender(
         logger.info(
             f"Exporting {len(clips)} clip(s) from {CLIPS_FILE_NAME}: {[c['name'] for c in clips]}"
         )
+    reference_video = load_notes(recording_folder_path).reference_video
+    if reference_video:
+        addon_config_payload["reference_video"] = reference_video
 
     command_list = [
         str(blender_exe_path),

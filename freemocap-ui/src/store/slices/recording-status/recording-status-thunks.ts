@@ -23,6 +23,7 @@ export interface RecordingListEntry {
 export interface RecordingNotes {
     label: string;
     processed: boolean;
+    reference_video: string;
 }
 
 export const saveRecordingNotes = createAsyncThunk<

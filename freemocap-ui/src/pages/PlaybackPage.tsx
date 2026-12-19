@@ -68,7 +68,8 @@ const PlaybackPage: React.FC = () => {
     const totalSize = loadedVideos.reduce((sum, v) => sum + v.sizeBytes, 0);
     const monoFont = '"JetBrains Mono", "Fira Code", "SF Mono", monospace';
     const folderName = recordingPath ? recordingPath.split(/[\\/]/).pop() || recordingPath : t('noVideosLoaded');
-    const label = useAppSelector(selectRecordingsList).find((r) => r.path.replace(/\\/g, '/') === recordingPath)?.notes.label;
+    const rec = useAppSelector(selectRecordingsList).find((r) => r.path.replace(/\\/g, '/') === recordingPath);
+    const label = rec?.notes.label;
     const recordingName = label ? `${label} (${folderName})` : folderName;
 
     const videoEntries = loadedVideos.map((v) => ({
@@ -240,6 +241,7 @@ const PlaybackPage: React.FC = () => {
                         <ClipPanel
                             state={clipsState}
                             recordingPath={recordingPath}
+                            rec={rec}
                             currentFrame={controller.currentFrame}
                             onSeek={controller.handleSeekCommit}
                         />

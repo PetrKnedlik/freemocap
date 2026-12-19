@@ -30,6 +30,14 @@ persistenceListenerMiddleware.startListening({
     },
 });
 
+persistenceListenerMiddleware.startListening({
+    predicate: (_, curr, prev) =>
+        (curr as RootState).blender.blenderExePath !== (prev as RootState).blender.blenderExePath,
+    effect: async (_, api) => {
+        saveToStorage('blender.exePath', (api.getState() as RootState).blender.blenderExePath);
+    },
+});
+
 // ─── recording.directory ──────────────────────────────────────────────────────
 persistenceListenerMiddleware.startListening({
     predicate: (_, curr, prev) =>

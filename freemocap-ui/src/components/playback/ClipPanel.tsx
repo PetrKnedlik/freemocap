@@ -3,6 +3,9 @@ import ButtonSm from "@/components/ui-components/ButtonSm";
 import IconButton from "@/components/ui-components/IconButton";
 import {serverUrls} from "@/services";
 import {useBlender} from "@/hooks/useBlender";
+import {useAppDispatch} from "@/store";
+import {RecordingListEntry, saveRecordingNotes} from "@/store/slices/recording-status/recording-status-thunks";
+import {usePlaybackContext} from "@/components/playback/PlaybackContext";
 
 export interface AnimationClip {
     name: string;
@@ -108,15 +111,20 @@ export type ClipsState = ReturnType<typeof useClips>;
 interface ClipPanelProps {
     state: ClipsState;
     recordingPath: string | null | undefined;
+    rec: RecordingListEntry | undefined;
     currentFrame: number;
     onSeek: (frame: number) => void;
 }
 
-export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, currentFrame, onSeek}) => {
+export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, rec, currentFrame, onSeek}) => {
     const {clips, markIn, markOut, setMarkIn, setMarkOut, error, setError, save} = state;
     const [name, setName] = useState("");
     const [renameKey, setRenameKey] = useState(0);
     const {triggerBlenderExport, isExporting, effectiveBlenderExePath, error: blenderError, lastBlendFilePath} = useBlender();
+    const dispatch = useAppDispatch();
+    const cameraIds = [...new Set((usePlaybackContext()?.loadedVideos ?? [])
+        .map((v) => /\.id-([^.]+)\./.exec(v.filename)?.[1])
+        .filter((id): id is string => !!id))].sort();
 
     const addClip = (): boolean => {
         const clip = {name: name.trim(), start: markIn ?? -1, end: markOut ?? -1};
@@ -166,6 +174,18 @@ export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, curre
                 <ButtonSm text="Add clip" onClick={addClip} disabled={!recordingPath}/>
                 <div className="flex-1"/>
                 <span className="text sm text-gray">{clips.length > 0 ? "Only the clips are exported" : "Whole take is exported"}</span>
+                {rec && cameraIds.length > 1 && (
+                    <select
+                        className="input-field text md bg-middark br-1 p-1"
+                        title="Video kept in the .blend"
+                        value={rec.notes.reference_video}
+                        onChange={(e) => void dispatch(saveRecordingNotes({path: rec.path, notes: {reference_video: e.target.value}}))
+                            .unwrap().catch((err: unknown) => setError(`Could not save: ${String(err)}`))}
+                    >
+                        <option value="">Video: first</option>
+                        {cameraIds.map((id) => <option key={id} value={id}>Video: {id}</option>)}
+                    </select>
+                )}
                 <ButtonSm
                     text={isExporting ? "Exporting…" : "Export to Blender"}
                     onClick={() => recordingPath && void triggerBlenderExport(recordingPath)}

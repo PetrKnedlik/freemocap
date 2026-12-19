@@ -26,8 +26,16 @@ def test_put_notes_saves_file(client, tmp_path):
         },
     )
     assert response.status_code == 200
-    assert response.json() == {"label": "axe hits", "processed": True}
-    assert load_notes(tmp_path).model_dump() == {"label": "axe hits", "processed": True}
+    assert response.json() == {
+        "label": "axe hits",
+        "processed": True,
+        "reference_video": "",
+    }
+    assert load_notes(tmp_path).model_dump() == {
+        "label": "axe hits",
+        "processed": True,
+        "reference_video": "",
+    }
 
 
 def test_put_one_field_keeps_the_other(client, tmp_path):
@@ -36,8 +44,12 @@ def test_put_one_field_keeps_the_other(client, tmp_path):
     response = client.put(
         "/playback/notes", json={"recordingFolderPath": folder, "processed": True}
     )
-    assert response.json() == {"label": "axe", "processed": True}
-    assert load_notes(tmp_path).model_dump() == {"label": "axe", "processed": True}
+    assert response.json() == {"label": "axe", "processed": True, "reference_video": ""}
+    assert load_notes(tmp_path).model_dump() == {
+        "label": "axe",
+        "processed": True,
+        "reference_video": "",
+    }
 
 
 def test_put_notes_missing_folder_returns_404(client, tmp_path):
@@ -54,4 +66,8 @@ def test_put_notes_missing_folder_returns_404(client, tmp_path):
 
 def test_broken_notes_file_loads_defaults(tmp_path):
     (tmp_path / NOTES_FILE_NAME).write_text("{not json", encoding="utf-8")
-    assert load_notes(tmp_path).model_dump() == {"label": "", "processed": False}
+    assert load_notes(tmp_path).model_dump() == {
+        "label": "",
+        "processed": False,
+        "reference_video": "",
+    }
