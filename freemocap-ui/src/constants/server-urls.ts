@@ -58,6 +58,7 @@ class ServerUrls {
 
             // Playback endpoints
             playbackRecordings: `${baseUrl}/freemocap/playback/recordings`,
+            playbackNotes: `${baseUrl}/freemocap/playback/notes`,
             playbackVideos: (recordingId: string) =>
                 `${baseUrl}/freemocap/playback/${encodeURIComponent(recordingId)}/videos`,
             playbackVideoStream: (recordingId: string, videoId: string) =>
