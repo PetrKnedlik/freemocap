@@ -4,6 +4,8 @@ Collects Observation objects from skellytracker and converts them
 to anipose row dicts via the new to_anipose_camera_row helper.
 """
 
+from collections.abc import Mapping
+
 from pydantic import BaseModel, Field, ConfigDict
 from skellycam.core.types.type_overloads import CameraIdString
 from skellytracker.core.data_primitives.observation import Observation
@@ -14,7 +16,7 @@ from skellytracker.core.detectors.keypoint_detectors.charuco.anipose_export impo
     to_anipose_camera_row,
 )
 
-CharucoObservations = dict[CameraIdString, Observation | None]
+CharucoObservations = Mapping[CameraIdString, Observation | None]
 
 
 class CharucoObservationAggregator(BaseModel):

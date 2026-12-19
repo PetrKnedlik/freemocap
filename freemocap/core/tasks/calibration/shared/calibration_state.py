@@ -247,7 +247,8 @@ class CalibrationStateTracker:
         path, where reprojection error is undefined) — or None if no valid
         calibration is loaded or triangulation failed.
         """
-        if not self.is_valid:
+        triangulator = self._triangulator
+        if not self.is_valid or triangulator is None:
             # Single-camera: projection doesn't need calibration
             if len(frame_observations_by_camera) == 1:
                 obs = next(iter(frame_observations_by_camera.values()))
@@ -262,7 +263,7 @@ class CalibrationStateTracker:
             triangulation_config = TriangulationConfig()
 
         try:
-            calibration_camera_ids = self._triangulator.camera_ids
+            calibration_camera_ids = triangulator.camera_ids
 
             # Detect when the incoming camera set changes (rare: reconnect, etc.)
             # and clear the name-resolution cache so stale entries don't linger.
@@ -295,14 +296,14 @@ class CalibrationStateTracker:
             # a new one when we see a novel active-camera combination.
             active_cam_set: frozenset[str] = frozenset(matched_obs_by_cam.keys())
             if active_cam_set == frozenset(calibration_camera_ids):
-                sub_triangulator = self._triangulator
+                sub_triangulator = triangulator
             elif active_cam_set in self._subset_triangulator_cache:
                 sub_triangulator = self._subset_triangulator_cache[active_cam_set]
             else:
                 sub_triangulator = Triangulator(
                     cameras=[
                         cam
-                        for cam in self._triangulator.cameras
+                        for cam in triangulator.cameras
                         if cam.id in matched_obs_by_cam
                     ]
                 )
@@ -384,7 +385,7 @@ class CalibrationStateTracker:
             # sees the canonical unprefixed names. Each surviving point keeps
             # its mean reprojection error alongside its position.
             _t0 = time.perf_counter()
-            valid_pt_mask = ~np.isnan(points_3d).any(axis=1)
+            valid_pt_mask = ~np.any(np.isnan(points_3d), axis=1)
             points: dict[str, NDArray[np.float64]] = {}
             errors_px: dict[str, float] = {}
             for i, name in enumerate(point_names_seq):

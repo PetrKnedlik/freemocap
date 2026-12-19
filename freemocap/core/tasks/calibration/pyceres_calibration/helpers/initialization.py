@@ -10,6 +10,7 @@ Extrinsics are initialized by:
 
 import logging
 from collections import defaultdict
+from typing import cast
 
 import cv2
 import numpy as np
@@ -67,8 +68,8 @@ def initialize_intrinsics(
             raise KeyError(f"No image size for camera '{cam_name}'")
 
         width, height = image_sizes[cam_name]
-        obj_points: list[NDArray[np.float64]] = []
-        img_points: list[NDArray[np.float64]] = []
+        obj_points: list[NDArray[np.float32]] = []
+        img_points: list[NDArray[np.float32]] = []
 
         for obs in observations:
             if obs.n_corners < min_corners:
@@ -96,12 +97,12 @@ def initialize_intrinsics(
             f"Camera '{cam_name}': calibrating intrinsics from {len(obj_points)} frames"
         )
 
-        ret, camera_matrix, dist_coeffs, _, _ = cv2.calibrateCamera(
+        ret, camera_matrix, dist_coeffs, _, _ = cv2.calibrateCamera(  # pyright: ignore[reportCallIssue]
             obj_points,
             img_points,
             imageSize=(width, height),
-            cameraMatrix=None,
-            distCoeffs=None,
+            cameraMatrix=None,  # pyright: ignore[reportArgumentType]
+            distCoeffs=None,  # pyright: ignore[reportArgumentType]
             flags=cv2.CALIB_FIX_K3
             | cv2.CALIB_FIX_K4
             | cv2.CALIB_FIX_K5
@@ -187,7 +188,8 @@ def _estimate_board_poses(
             continue
 
         poses[obs.frame_index] = build_transformation_matrix(
-            rvec=rvec.ravel(), tvec=tvec.ravel()
+            rvec=cast("NDArray[np.float64]", rvec.ravel()),
+            tvec=cast("NDArray[np.float64]", tvec.ravel()),
         )
 
     return poses
@@ -271,15 +273,17 @@ def initialize_extrinsics(
         logger.info(f"Camera '{cam_name}': estimated board pose in {len(poses)} frames")
 
     # Step 2: Build spanning tree from shared observation counts
-    connections: dict[tuple[int, int], int] = {}
+    connections: dict[tuple[str, str], int] = {}
     for i in range(n_cams):
-        frames_i = set(all_board_poses[camera_names[i]].keys())
+        name_i = camera_names[i]
+        frames_i = set(all_board_poses[name_i].keys())
         for j in range(i + 1, n_cams):
-            frames_j = set(all_board_poses[camera_names[j]].keys())
+            name_j = camera_names[j]
+            frames_j = set(all_board_poses[name_j].keys())
             shared = len(frames_i & frames_j)
             if shared > 0:
-                connections[(i, j)] = shared
-                connections[(j, i)] = shared
+                connections[(name_i, name_j)] = shared
+                connections[(name_j, name_i)] = shared
 
     if len(connections) == 0:
         raise ValueError(
@@ -292,36 +296,33 @@ def initialize_extrinsics(
         n_nodes=n_cams,
         node_ids=camera_names,
     )
-    pairs = find_spanning_tree_pairs(graph=graph)
-    logger.info(
-        f"Spanning tree pairs: {[(camera_names[a], camera_names[b]) for a, b in pairs]}"
-    )
+    pairs = find_spanning_tree_pairs(graph=graph, root=camera_names[0])
+    logger.info(f"Spanning tree pairs: {pairs}")
 
     # Step 3: Chain pairwise transforms from root
-    cam_to_world: dict[int, NDArray[np.float64]] = {0: np.eye(4, dtype=np.float64)}
+    cam_to_world: dict[str, NDArray[np.float64]] = {
+        camera_names[0]: np.eye(4, dtype=np.float64)
+    }
 
-    for parent_idx, child_idx in pairs:
-        parent_name = camera_names[parent_idx]
-        child_name = camera_names[child_idx]
-
+    for parent_name, child_name in pairs:
         logger.info(f"Computing transform: {child_name} → {parent_name}")
 
         pairwise = _compute_pairwise_transform(
             poses_a=all_board_poses[child_name],
             poses_b=all_board_poses[parent_name],
         )
-        cam_to_world[child_idx] = pairwise @ cam_to_world[parent_idx]
+        cam_to_world[child_name] = pairwise @ cam_to_world[parent_name]
 
     # Step 4: Convert 4x4 matrices to CameraExtrinsics
     results: dict[str, CameraExtrinsics] = {}
     for cam_idx, cam_name in enumerate(camera_names):
-        if cam_idx not in cam_to_world:
+        if cam_name not in cam_to_world:
             raise RuntimeError(
                 f"Camera '{cam_name}' (index {cam_idx}) not reached by spanning tree. "
                 f"This indicates a bug in graph construction."
             )
 
-        M = cam_to_world[cam_idx]
+        M = cam_to_world[cam_name]
         rvec, tvec = get_rtvec(M)
 
         results[cam_name] = CameraExtrinsics.from_rodrigues(
@@ -416,7 +417,8 @@ def initialize_board_poses(
 
             # Board pose in camera frame
             T_cam_board = build_transformation_matrix(
-                rvec=rvec.ravel(), tvec=tvec.ravel()
+                rvec=cast("NDArray[np.float64]", rvec.ravel()),
+                tvec=cast("NDArray[np.float64]", tvec.ravel()),
             )
 
             # Camera extrinsics: T_cam_world (world → camera)

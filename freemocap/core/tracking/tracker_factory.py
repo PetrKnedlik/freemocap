@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import threading
 from pathlib import Path
+from typing import Literal
 
 import skellytracker.core.detectors.keypoint_detectors.charuco  # noqa: F401 (registry)
 import freemocap.core.tracking.robust_charuco_detector  # noqa: F401 (registry)
@@ -168,7 +169,7 @@ def build_skeleton_tracker(
 
 
 def _mediapipe_hand_child_stage(
-    side: str,
+    side: Literal["left", "right"],
     *,
     detection_confidence: float,
     presence_confidence: float,

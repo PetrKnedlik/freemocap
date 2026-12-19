@@ -85,8 +85,8 @@ class CalibrateRecordingRequest(BaseModel):
         config.charuco_board.squares_y = 5
         config.charuco_board.square_length_mm = 54
         return cls(
-            calibration_config=config,
-            calibration_recording_directory=FREEMOCAP_TEST_DATA_PATH,
+            calibrationTaskConfig=config,
+            calibrationRecordingDirectory=FREEMOCAP_TEST_DATA_PATH,
         )
 
 

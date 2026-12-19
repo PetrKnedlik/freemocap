@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 import cv2
 import numpy as np
 from skellytracker.core.detectors.detector_base_classes import (
@@ -59,8 +61,8 @@ class RobustCharucoDetector(CharucoDetector):
     def create(
         cls, config: CharucoDetectorConfig, session: Session
     ) -> RobustCharucoDetector:
-        detector = super().create(config, session)
-        detector._cv2_detector = DarkeningRetryDetector(
+        detector = cast("RobustCharucoDetector", super().create(config, session))
+        detector._cv2_detector = DarkeningRetryDetector(  # pyright: ignore[reportAttributeAccessIssue]
             tuned_cv2_detector(detector._board)
         )
         return detector

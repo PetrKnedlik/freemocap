@@ -53,7 +53,7 @@ def triangulate_dict(
 
     result = triangulator.triangulate(data2d=ordered_by_camera_name, config=config)
 
-    n_frames = result.points_3d.shape[0]
+    n_frames = int(result.points_3d.shape[0])
     if start_frame is None:
         start_frame = 0
     if end_frame is None:

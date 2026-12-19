@@ -138,7 +138,7 @@ def raise_if_not_blender_ready(
         )
 
 
-def _find_blend_file(recording_folder: str | Path) -> Path | None:
+def _find_blend_file(recording_folder: Path) -> Path | None:
     exported = get_blend_export_path(recording_folder)
     if exported.is_file():
         return exported
@@ -151,7 +151,7 @@ def _find_blend_file(recording_folder: str | Path) -> Path | None:
     return None
 
 
-def _find_calibration_toml(recording_folder: str | Path) -> Path | None:
+def _find_calibration_toml(recording_folder: Path) -> Path | None:
     for p in recording_folder.iterdir():
         if (
             p.is_file()

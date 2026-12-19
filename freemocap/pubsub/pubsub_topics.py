@@ -61,7 +61,7 @@ class ProcessFrameNumberMessage(TopicMessageABC):
 
 @dataclass
 class PipelineConfigUpdateMessage(TopicMessageABC):
-    pipeline_config: RealtimePipelineConfig = None
+    pipeline_config: RealtimePipelineConfig
 
 
 # ---------------------------------------------------------------------------
@@ -112,7 +112,7 @@ class SkeletonInferenceResultMessage(TopicMessageABC):
 class VideoNodeOutputMessage(TopicMessageABC):
     camera_id: CameraIdString = ""
     frame_number: FrameNumberInt = 0
-    observation: Observation = None
+    observation: Observation = field(kw_only=True)
 
     def __post_init__(self) -> None:
         if self.frame_number < 0:
@@ -128,7 +128,7 @@ class VideoNodeOutputMessage(TopicMessageABC):
 class AggregationNodeOutputMessage(TopicMessageABC):
     frame_number: FrameNumberInt = 0
     pipeline_id: PipelineIdString = ""
-    pipeline_config: RealtimePipelineConfig = None
+    pipeline_config: RealtimePipelineConfig = field(kw_only=True)
     camera_group_id: CameraGroupIdString = ""
     camera_node_outputs: dict[CameraIdString, CameraNodeOutputMessage] = field(
         default_factory=dict

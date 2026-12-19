@@ -126,10 +126,11 @@ def run_pyceres_calibration(
     # STEP 3: BUILD INITIAL CAMERA MODELS
     # =========================================================================
     initial_cameras: list[CameraModel] = []
-    for camera_id in camera_ids:
+    for camera_index, camera_id in enumerate(camera_ids):
         initial_cameras.append(
             CameraModel(
                 id=camera_id,
+                index=camera_index,
                 image_size=image_sizes[camera_id],
                 intrinsics=intrinsics[camera_id],
                 extrinsics=extrinsics[camera_id],

@@ -177,10 +177,8 @@ def test_triangulator_dispatch_across_input_shapes():
         for i, cam in enumerate(triangulator.cameras)
     }
 
-    cfg_off = TriangulationConfig(use_outlier_rejection=False)
-    cfg_on = TriangulationConfig(
-        use_outlier_rejection=True, target_reprojection_error=1e-3
-    )
+    cfg_off = TriangulationConfig(useOutlierRejection=False)
+    cfg_on = TriangulationConfig(useOutlierRejection=True, targetReprojectionError=1e-3)
 
     res_3d = triangulator.triangulate(data2d=arr_3d, config=cfg_off)
     res_4d = triangulator.triangulate(data2d=arr_4d, config=cfg_off)

@@ -457,6 +457,7 @@ def run_pyceres_bundle_adjustment(
         result_cameras.append(
             CameraModel(
                 id=cam.id,
+                index=cam.index,
                 image_size=cam.image_size,
                 intrinsics=new_intrinsics,
                 extrinsics=new_extrinsics,

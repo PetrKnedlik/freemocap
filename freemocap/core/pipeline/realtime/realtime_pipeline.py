@@ -10,7 +10,6 @@ calibration) is NOT here — it belongs in the PipelineManager or route handlers
 """
 
 import asyncio
-import logging
 import multiprocessing
 import multiprocessing.synchronize
 import uuid
@@ -18,6 +17,7 @@ from dataclasses import dataclass
 from queue import Empty
 
 from pydantic import BaseModel, ConfigDict
+from skellycam.utilities.skelly_logger import get_logger
 from freemocap.core.tracking.tracker_definitions import (
     RTMPOSE_WHOLEBODY_DEFINITION,
     MEDIAPIPE_WHOLEBODY_DEFINITION,
@@ -56,7 +56,7 @@ from freemocap.pubsub.pubsub_topics import (
     SkeletonFitterResetTopic,
 )
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class RealtimePipelineState(BaseModel):
@@ -135,6 +135,11 @@ class RealtimePipeline:
         )
 
         try:
+            camera_group_shm = camera_group.shm
+            if camera_group_shm is None:
+                raise RuntimeError(
+                    f"Camera group [{camera_group.id}] has no shared memory"
+                )
             camera_registry = worker_registry
             if pipeline_config.camera_node_config.worker_mode == WorkerMode.THREAD:
                 camera_registry = WorkerRegistry(
@@ -159,7 +164,7 @@ class RealtimePipeline:
                 camera_id: CameraNode.create(
                     camera_id=camera_id,
                     worker_registry=camera_registry,
-                    camera_shm_dto=camera_group.shm.to_dto().camera_shm_dtos[camera_id],
+                    camera_shm_dto=camera_group_shm.to_dto().camera_shm_dtos[camera_id],
                     config=pipeline_config.camera_node_config,
                     ipc=ipc,
                     pubsub=pubsub,
@@ -180,7 +185,7 @@ class RealtimePipeline:
                     camera_group_id=camera_group.id,
                     camera_ids=pipeline_camera_ids,
                     worker_registry=worker_registry,
-                    camera_group_shm_dto=camera_group.shm.to_dto(),
+                    camera_group_shm_dto=camera_group_shm.to_dto(),
                     config=pipeline_config,
                     ipc=ipc,
                     pubsub=pubsub,
@@ -195,11 +200,7 @@ class RealtimePipeline:
                     camera_ids=pipeline_camera_ids,
                     ipc=ipc,
                     pubsub=pubsub,
-                    board_config=pipeline_config.camera_node_config.charuco_tracker_config.stages[
-                        0
-                    ]
-                    .keypoint_detectors[0]
-                    .board,
+                    board_config=pipeline_config.camera_node_config.charuco_board,
                     worker_registry=worker_registry,
                 )
 
@@ -222,7 +223,7 @@ class RealtimePipeline:
                 camera_group_id=camera_group.id,
                 camera_ids=pipeline_camera_ids,
                 worker_registry=worker_registry,
-                camera_group_shm_dto=camera_group.shm.to_dto(),
+                camera_group_shm_dto=camera_group_shm.to_dto(),
                 config=pipeline_config,
                 ipc=ipc,
                 pubsub=pubsub,
@@ -374,11 +375,16 @@ class RealtimePipeline:
                 f"Starting centralized SkeletonInferenceNode for pipeline [{self.id}] — "
                 f"first run may pause for ~1-3 minutes while TensorRT compiles engines."
             )
+            camera_group_shm = self.camera_group.shm
+            if camera_group_shm is None:
+                raise RuntimeError(
+                    f"Camera group [{self.camera_group.id}] has no shared memory"
+                )
             self.skeleton_inference_node = RealtimeSkeletonInferenceNode.create(
                 camera_group_id=self.camera_group.id,
                 camera_ids=self.camera_group.camera_ids,
                 worker_registry=self.worker_registry,
-                camera_group_shm_dto=self.camera_group.shm.to_dto(),
+                camera_group_shm_dto=camera_group_shm.to_dto(),
                 config=new_config,
                 ipc=self.ipc,
                 pubsub=self.pubsub,
@@ -404,11 +410,16 @@ class RealtimePipeline:
                 and self.skeleton_inference_node.is_alive
             ):
                 self.skeleton_inference_node.shutdown()
+            camera_group_shm = self.camera_group.shm
+            if camera_group_shm is None:
+                raise RuntimeError(
+                    f"Camera group [{self.camera_group.id}] has no shared memory"
+                )
             self.skeleton_inference_node = RealtimeSkeletonInferenceNode.create(
                 camera_group_id=self.camera_group.id,
                 camera_ids=self.camera_group.camera_ids,
                 worker_registry=self.worker_registry,
-                camera_group_shm_dto=self.camera_group.shm.to_dto(),
+                camera_group_shm_dto=camera_group_shm.to_dto(),
                 config=new_config,
                 ipc=self.ipc,
                 pubsub=self.pubsub,
@@ -493,7 +504,7 @@ class RealtimePipeline:
                         images_bytearray=frames_bytearray,
                         multiframe_timestamp=mf_timestamp,
                         frontend_payload=FrontendPayload(
-                            frame_number=frame_number,
+                            frame_number=int(frame_number),
                             camera_group_id=self.camera_group.id,
                         ),
                     )

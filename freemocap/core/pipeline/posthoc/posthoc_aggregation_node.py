@@ -20,6 +20,7 @@ Additional task-specific kwargs are pre-bound via functools.partial.
 
 import logging
 import multiprocessing
+import multiprocessing.queues
 from dataclasses import dataclass
 from multiprocessing.sharedctypes import Synchronized
 from pathlib import Path
@@ -307,7 +308,7 @@ class PosthocAggregationNode(AggregatorNode):
     def get_progress_messages(self) -> list[PipelineProgressMessage]:
         from queue import Empty
 
-        messages: list[AggregatorNodeProgressMessage] = []
+        messages: list[PipelineProgressMessage] = []
         while True:
             try:
                 messages.append(self.progress_subscription.get_nowait())

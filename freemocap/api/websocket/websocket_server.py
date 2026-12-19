@@ -9,12 +9,14 @@ import logging
 import os
 import time
 from queue import Empty
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import msgspec
 import numpy as np
 from fastapi import FastAPI
+from pydantic import BaseModel
 from skellycam.api.websocket.websocket_server import ServerFramerateCalculator
+from skellycam.utilities.skelly_logger import get_logger
 from freemocap.system.logging.log_queue_consumer import FRONTEND_LOG_QUEUE
 from skellylogs.handlers.websocket_log_queue_handler import MIN_LOG_LEVEL_FOR_WEBSOCKET
 from starlette.websockets import WebSocket, WebSocketState, WebSocketDisconnect
@@ -33,7 +35,7 @@ from skellycam.core.recorders.framerate_tracker import (
     CurrentFramerate,
 )
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 BACKPRESSURE_WARNING_THRESHOLD: int = 300
 # When outstanding acks exceed this, reset rather than stalling the pipeline indefinitely.
@@ -47,9 +49,9 @@ def _msgspec_enc_hook(obj: object) -> object:
     dataclass instances, and numpy scalar types by converting them to
     their Python-native equivalents.
     """
-    if hasattr(obj, "model_dump"):
+    if isinstance(obj, BaseModel):
         return obj.model_dump()
-    if hasattr(obj, "__dataclass_fields__"):
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
         return dataclasses.asdict(obj)
     if isinstance(obj, np.integer):
         return int(obj)
@@ -227,7 +229,9 @@ class WebsocketServer:
     def last_frame_acknowledged(self) -> bool:
         if self.last_sent_frame_number == -1:
             return True
-        return self.last_received_frontend_confirmation >= self.last_sent_frame_number
+        return bool(
+            self.last_received_frontend_confirmation >= self.last_sent_frame_number
+        )
 
     async def _frontend_image_relay(self) -> None:
         logger.info("Starting frontend image payload relay...")
@@ -299,12 +303,14 @@ class WebsocketServer:
                     if packet.keypoints_binary_payload is not None:
                         async with self._send_lock:
                             await self.websocket.send_bytes(
-                                packet.keypoints_binary_payload
+                                cast("bytes", packet.keypoints_binary_payload)
                             )
 
                     if packet.images_bytearray is not None:
                         async with self._send_lock:
-                            await self.websocket.send_bytes(packet.images_bytearray)
+                            await self.websocket.send_bytes(
+                                cast("bytes", packet.images_bytearray)
+                            )
 
                     self.last_sent_frame_number = packet.frame_number
 

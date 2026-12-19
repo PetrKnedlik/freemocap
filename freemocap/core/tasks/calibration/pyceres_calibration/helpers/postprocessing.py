@@ -92,6 +92,7 @@ def pin_camera_to_origin(
         result.append(
             CameraModel(
                 id=cam.id,
+                index=cam.index,
                 image_size=cam.image_size,
                 intrinsics=cam.intrinsics,
                 extrinsics=new_extrinsics,

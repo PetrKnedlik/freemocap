@@ -155,7 +155,7 @@ def get_all_calibration_points(
         filled = row["filled"].reshape(-1, 2)
         good = np.all(~np.isnan(filled), axis=1)
         if np.sum(good) >= min_points:
-            all_obj.append(np.float32(objpoints[good]))
-            all_img.append(np.float32(filled[good]))
+            all_obj.append(objpoints[good].astype(np.float32))
+            all_img.append(filled[good].astype(np.float32))
 
     return all_obj, all_img

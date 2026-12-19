@@ -55,7 +55,7 @@ def find_stable_window(
             f"Need at least 2 frames to assess stability, got {n_frames}."
         )
 
-    finite = np.isfinite(charuco_3d).all(axis=2)  # (n_frames, n_corners)
+    finite = np.all(np.isfinite(charuco_3d), axis=2)  # (n_frames, n_corners)
 
     motion = np.full(n_frames - 1, np.inf, dtype=np.float64)
     for t in range(n_frames - 1):

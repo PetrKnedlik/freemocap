@@ -108,7 +108,7 @@ class PipelineTimingReporter:
         try:
             while not self.stop_event.is_set():
                 try:
-                    msg: PipelineTimingMessage = self.timing_sub.get(timeout=0.5)
+                    msg: PipelineTimingMessage | None = self.timing_sub.get(timeout=0.5)
                 except Empty:
                     msg = None
                 if msg is not None:

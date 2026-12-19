@@ -4,6 +4,10 @@ import multiprocessing
 import os
 import signal
 import sys
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from skellycam.utilities.skelly_logger import SkellyLogger
 
 os.environ.setdefault("PYTHONUTF8", "1")
 
@@ -14,7 +18,7 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
-logger = logging.getLogger(__name__)
+logger = cast("SkellyLogger", logging.getLogger(__name__))
 
 
 async def main(force_preferred_port: bool = True) -> None:
@@ -64,7 +68,7 @@ async def main(force_preferred_port: bool = True) -> None:
     worker_registry.start_heartbeat()
 
     server: uvicorn.Server | None = None
-    signum_to_signal_name = {
+    signum_to_signal_name: dict[int, str] = {
         signal.SIGINT: "signal.SIGINT",
         signal.SIGTERM: "signal.SIGTERM",
     }

@@ -140,6 +140,7 @@ class TestPosthocCacheAlignment:
         )
         # Only recorded frames whose connection number was captured are hits;
         # recorded frames 1, 3, 4 are misses (→ the node will detect them).
+        assert cache is not None
         assert set(cache.keys()) == {0, 2, 5}
 
     def test_get_observation_restamps_cached_obs_to_recording_frame(self, rec_path):
@@ -182,6 +183,7 @@ class TestPosthocCacheAlignment:
         cam1 = _build_recording_frame_cache(
             recording_path=rec_path, camera_id="cam1", detector_config=_charuco_config()
         )
+        assert cam0 is not None and cam1 is not None
         assert set(cam0.keys()) == {0, 2, 4}
         assert set(cam1.keys()) == {0, 1, 4}
 

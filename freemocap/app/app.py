@@ -2,7 +2,6 @@
 Consolidated FastAPI app factory with proper lifecycle management.
 """
 
-import logging
 import multiprocessing
 import platform
 import subprocess
@@ -17,10 +16,12 @@ import skellycam
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import RedirectResponse
+from fastapi.routing import APIRoute, APIWebSocketRoute
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from starlette.responses import FileResponse
 
 import freemocap
+from skellycam.utilities.skelly_logger import get_logger
 from freemocap.api.middleware.add_middleware import add_middleware
 from freemocap.api.middleware.cors import cors
 from freemocap.api.routers import SKELLYCAM_ROUTERS, FREEMOCAP_ROUTERS, APP_ROUTERS
@@ -36,7 +37,7 @@ from freemocap.system.telemetry.telemetry import (
     shutdown_telemetry,
 )
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 # ── GPU hardware detection ───────────────────────────────────────────────
@@ -438,31 +439,35 @@ def _register_routes(app: FastAPI) -> None:
     logger.api(f"\nRegistering WebSocket routes:")
     app.include_router(websocket_router)
     for route in websocket_router.routes:
-        logger.api(f"\tRegistered WebSocket route: {route.path}")
+        if isinstance(route, APIWebSocketRoute):
+            logger.api(f"\tRegistered WebSocket route: {route.path}")
 
     # Health, shutdown, and settings state routes (no prefix)
     logger.api("\nRegistering App level routes:")
     for router in APP_ROUTERS:
         app.include_router(router)
         for route in router.routes:
-            logger.api(
-                f"\tRegistered: {route.path} with methods: [{', '.join(route.methods)}]"
-            )
+            if isinstance(route, APIRoute):
+                logger.api(
+                    f"\tRegistered: {route.path} with methods: [{', '.join(route.methods or ())}]"
+                )
 
     logger.api("\nRegistering FreeMoCap endpoints:")
     for router in FREEMOCAP_ROUTERS:
         app.include_router(router, prefix=f"/{freemocap.__package_name__}")
         for route in router.routes:
-            logger.api(
-                f"\tRegistering route: `/{freemocap.__package_name__}{route.path}` with methods: [{', '.join(route.methods)}]"
-            )
+            if isinstance(route, APIRoute):
+                logger.api(
+                    f"\tRegistering route: `/{freemocap.__package_name__}{route.path}` with methods: [{', '.join(route.methods or ())}]"
+                )
 
     logger.api("\nRegistering SkellyCam endpoints:")
     for router in SKELLYCAM_ROUTERS:
         for route in router.routes:
-            logger.api(
-                f"\tRegistering route: `/{skellycam.__package_name__}{route.path}` with methods: [{', '.join(route.methods)}]"
-            )
+            if isinstance(route, APIRoute):
+                logger.api(
+                    f"\tRegistering route: `/{skellycam.__package_name__}{route.path}` with methods: [{', '.join(route.methods or ())}]"
+                )
         app.include_router(router, prefix=f"/{skellycam.__package_name__}")
 
 

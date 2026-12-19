@@ -1,11 +1,11 @@
 import json
-import logging
 import time
 import traceback
 
 from fastapi import FastAPI, Request, Response
+from skellycam.utilities.skelly_logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 def add_middleware(app: FastAPI) -> None:
@@ -48,7 +48,7 @@ def add_middleware(app: FastAPI) -> None:
             if response.status_code >= 400:
                 # Consume the entire response body
                 response_body = b""
-                async for chunk in response.body_iterator:
+                async for chunk in response.body_iterator:  # pyright: ignore[reportAttributeAccessIssue]
                     response_body += chunk
 
                 # Try to decode and log the error

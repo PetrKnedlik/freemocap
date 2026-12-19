@@ -1,10 +1,9 @@
-import logging
-
 from fastapi import APIRouter, Body, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from skellycam.core.camera_group.camera_group import CameraConfigs
 from skellycam.core.types.type_overloads import CameraGroupIdString, CameraIdString
 
+from skellycam.utilities.skelly_logger import get_logger
 from freemocap.app.freemocap_application import get_freemocap_app
 from freemocap.core.pipeline.realtime.realtime_aggregator_node import (
     RealtimePipelineConfig,
@@ -15,7 +14,7 @@ from freemocap.pubsub.pubsub_topics import (
     SkeletonFitterResetTopic,
 )
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 realtime_router = APIRouter(prefix="/realtime", tags=["Realtime Processing Pipeline"])
 

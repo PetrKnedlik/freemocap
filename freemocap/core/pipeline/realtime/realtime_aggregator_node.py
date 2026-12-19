@@ -105,6 +105,7 @@ import multiprocessing.synchronize  # noqa: TC003
 from freemocap.core.tasks.mocap.realtime_filtering.realtime_filter_config import (
     RealtimeFilterConfig,  # noqa: TC001
 )
+from skellytracker.core.data_primitives.observation import Observation  # noqa: TC002
 
 # Cap on how many pending skeleton-inference results we hold while waiting for
 # camera-node charuco outputs to arrive. Prevents unbounded memory growth if
@@ -305,7 +306,9 @@ class RealtimeAggregatorNode(AggregatorNode):
         # Pending skeleton inference results keyed by frame_number. Populated
         # by the centralized SkeletonInferenceNode (when GPU mode is on);
         # consumed when the matching camera outputs arrive for that frame.
-        pending_skeleton_results: dict[int, dict[CameraIdString, object | None]] = {}
+        pending_skeleton_results: dict[
+            int, dict[CameraIdString, Observation | None]
+        ] = {}
         # Wall-clock time we started waiting on the currently-expected frame's
         # skeleton result; None when not waiting. Reset whenever the wait
         # resolves (found, or times out and is abandoned).
@@ -557,8 +560,10 @@ class RealtimeAggregatorNode(AggregatorNode):
                     and pipeline_config.camera_node_config.skeleton_tracking_enabled
                 ):
                     expected_frame = next(
-                        iter(camera_node_outputs.values())
-                    ).frame_number
+                        output.frame_number
+                        for output in camera_node_outputs.values()
+                        if output is not None
+                    )
                     if expected_frame not in pending_skeleton_results:
                         now = time.perf_counter()
                         if skeleton_wait_started_at is None:
@@ -625,7 +630,11 @@ class RealtimeAggregatorNode(AggregatorNode):
                 # result_consumed_event is guaranteed set at this point: we checked it
                 # before requesting this frame and haven't published a result yet.
                 # Camera nodes start detecting frame N+1 while we triangulate/filter N.
-                frame_n_outputs = camera_node_outputs
+                frame_n_outputs = {
+                    cam_id: output
+                    for cam_id, output in camera_node_outputs.items()
+                    if output is not None
+                }
                 camera_node_outputs = {cam_id: None for cam_id in camera_ids}
                 latest_shm_frame = camera_group_shm.latest_multiframe_number
                 if latest_shm_frame > latest_requested_frame:

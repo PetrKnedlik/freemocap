@@ -13,10 +13,12 @@ are drawn on the source video frames.
 import csv
 import logging
 import multiprocessing
+import multiprocessing.queues
 import pickle
 from dataclasses import dataclass, replace
 from multiprocessing.sharedctypes import Synchronized
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import cv2
 from tqdm import tqdm
@@ -52,6 +54,10 @@ from freemocap.core.types.type_overloads import (
 from freemocap.pubsub.pubsub_manager import PubSubTopicManager
 from freemocap.pubsub.pubsub_topics import VideoNodeOutputTopic, VideoNodeOutputMessage
 from freemocap.system.default_paths import ANNOTATED_VIDEOS_FOLDER_NAME
+
+if TYPE_CHECKING:
+    import numpy as np
+    from numpy.typing import NDArray
 
 logger = logging.getLogger(__name__)
 
@@ -438,7 +444,7 @@ class VideoNode(SourceNode):
                             annotation_base = image
 
                         annotated_frame = annotator.annotate(
-                            annotation_base, observation
+                            cast("NDArray[np.uint8]", annotation_base), observation
                         )
                         video_writer.write(annotated_frame)
 
@@ -527,7 +533,7 @@ class VideoNode(SourceNode):
     def get_progress_messages(self) -> list[PipelineProgressMessage]:
         from queue import Empty
 
-        messages: list[VideoNodeProgressMessage] = []
+        messages: list[PipelineProgressMessage] = []
         while True:
             try:
                 messages.append(self.progress_subscription.get_nowait())

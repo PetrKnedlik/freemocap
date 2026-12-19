@@ -152,6 +152,8 @@ class PosthocPipelineManager(PipelineManagerABC):
         mocap_config: PosthocMocapPipelineConfig,
         start_pipeline: bool = True,
     ) -> PosthocPipeline:
+        if mocap_config.tracker_config is None:
+            raise RuntimeError("mocap_config.tracker_config is not set")
         mocap_task_fn = functools.partial(
             run_posthoc_mocap_aggregator_task,
             task_config=mocap_config,

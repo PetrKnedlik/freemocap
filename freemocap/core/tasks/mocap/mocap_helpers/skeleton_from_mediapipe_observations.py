@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 from skellyforge.data_models.trajectory_3d import Trajectory3d
@@ -79,6 +80,10 @@ def skeleton_from_mediapipe_observation_recorders(
         data2d = data2d_by_camera[camera_ids[0]]
         result = project_2d_batch_to_3d(data2d=data2d)
     else:
+        if path_to_calibration_toml is None:
+            raise ValueError(
+                "path_to_calibration_toml is required for multi-camera triangulation."
+            )
         calibration = CalibrationResult.load_anipose_toml(
             Path(path_to_calibration_toml)
         )
@@ -138,7 +143,7 @@ def skeleton_from_mediapipe_observation_recorders(
         case _:
             raise ValueError(f"Unknown detector: {detector}")
 
-    put_on_ground = len(camera_ids) > 1 and not calibration.groundplane_aligned
+    put_on_ground = calibration is not None and not calibration.groundplane_aligned
     skeleton = _build_skeleton(
         model_info=model_info,
         xyz=filtered_trajectory_3d.triangulated_data,
@@ -186,10 +191,13 @@ def _build_skeleton(
     reprojection_error: np.ndarray,
     put_on_ground: bool,
 ) -> Human:
-    skeleton: Human = Human.from_tracked_points_numpy_array(
-        name="human",
-        model_info=model_info,
-        tracked_points_numpy_array=xyz,
+    skeleton = cast(
+        "Human",
+        Human.from_tracked_points_numpy_array(
+            name="human",
+            model_info=model_info,
+            tracked_points_numpy_array=xyz,
+        ),
     )
 
     skeleton.add_reprojection_error_numpy(
