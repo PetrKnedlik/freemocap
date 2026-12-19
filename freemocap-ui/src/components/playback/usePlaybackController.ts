@@ -419,7 +419,10 @@ export function usePlaybackController({
     // Keyboard shortcuts
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+            const t = e.target;
+            if ((t instanceof HTMLInputElement && t.type !== 'range') || t instanceof HTMLTextAreaElement
+                || (t instanceof HTMLElement && t.isContentEditable)) return;
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
             switch (e.key) {
                 case ' ': if (e.shiftKey) break; e.preventDefault(); handlePlayPause(); break;
                 case 'ArrowLeft': e.preventDefault(); handleFrameStep(e.shiftKey ? -10 : -1); break;

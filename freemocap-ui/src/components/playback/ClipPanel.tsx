@@ -118,15 +118,22 @@ export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, curre
     const [renameKey, setRenameKey] = useState(0);
     const {triggerBlenderExport, isExporting, effectiveBlenderExePath, error: blenderError, lastBlendFilePath} = useBlender();
 
-    const addClip = () => {
+    const addClip = (): boolean => {
         const clip = {name: name.trim(), start: markIn ?? -1, end: markOut ?? -1};
-        if (markIn === null || markOut === null) return setError("Set both In and Out first");
+        if (markIn === null || markOut === null) {
+            setError("Set both In and Out first");
+            return false;
+        }
         const problem = validate(clips, clip);
-        if (problem) return setError(problem);
+        if (problem) {
+            setError(problem);
+            return false;
+        }
         void save([...clips, clip].sort((a, b) => a.start - b.start));
         setName("");
         setMarkIn(null);
         setMarkOut(null);
+        return true;
     };
 
     const rename = (index: number, value: string) => {
@@ -151,7 +158,10 @@ export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, curre
                     placeholder="Clip name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && addClip()}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter" && addClip()) e.currentTarget.blur();
+                        else if (e.key === "Escape") e.currentTarget.blur();
+                    }}
                 />
                 <ButtonSm text="Add clip" onClick={addClip} disabled={!recordingPath}/>
                 <div className="flex-1"/>
