@@ -42,6 +42,11 @@ function formatSeconds(frame: number, fps: number): string {
     return `${(frame / fps).toFixed(3)}s`;
 }
 
+const fpsByVideo = new WeakMap<HTMLVideoElement, number>();
+const videoFps = (el: HTMLVideoElement, fallback: number) => fpsByVideo.get(el) ?? fallback;
+const videoRate = (el: HTMLVideoElement, rate: number, fps: number) =>
+    Math.min(16, Math.max(0.0625, rate * fps / videoFps(el, fps)));
+
 export function usePlaybackController({
     videos,
     recordingFps,
@@ -107,8 +112,22 @@ export function usePlaybackController({
     useEffect(() => { isLoopingRef.current = isLooping; }, [isLooping]);
     useEffect(() => { frameTimestampsRef.current = frameTimestamps ?? null; }, [frameTimestamps]);
     useEffect(() => {
-        if (!knownFrameCount) fpsRef.current = recordingFps && recordingFps > 0 ? recordingFps : 30;
-    }, [recordingFps, knownFrameCount]);
+        fpsRef.current = recordingFps && recordingFps > 0 ? recordingFps : 30;
+    }, [recordingFps]);
+    useEffect(() => {
+        if (!knownFrameCount) return;
+        let loaded = false;
+        videoRefs.current.forEach((el) => {
+            if (!el.duration || el.duration === Infinity) return;
+            fpsByVideo.set(el, knownFrameCount / el.duration);
+            el.playbackRate = videoRate(el, playbackRateRef.current, fpsRef.current);
+            loaded = true;
+        });
+        if (loaded) {
+            totalFramesRef.current = knownFrameCount;
+            setTotalFrames(knownFrameCount);
+        }
+    }, [knownFrameCount]);
 
     // Track the previous set of video IDs+URLs so we reset state whenever the
     // recording changes — even when the same cameras are used across recordings.
@@ -169,8 +188,7 @@ export function usePlaybackController({
     // Seek all videos to a frame
     const seekAllToFrame = useCallback((frame: number) => {
         const clamped = Math.max(0, Math.min(frame, totalFramesRef.current - 1));
-        const targetTime = fpsRef.current > 0 ? clamped / fpsRef.current : 0;
-        videoRefs.current.forEach((el) => { el.currentTime = targetTime; });
+        videoRefs.current.forEach((el) => { el.currentTime = clamped / videoFps(el, fpsRef.current); });
         currentFrameRef.current = clamped;
         setCurrentFrame(clamped);
         onFrameChangeRef.current?.(clamped);
@@ -183,12 +201,12 @@ export function usePlaybackController({
         const leaderId = leaderIdRef.current;
         const leader = leaderId ? videoRefs.current.get(leaderId) : null;
         if (leader) {
-            leader.playbackRate = rate;
+            leader.playbackRate = videoRate(leader, rate, fpsRef.current);
             leader.play().catch(() => {});
         }
         videoRefs.current.forEach((el, id) => {
             if (id === leaderId) return;
-            el.playbackRate = rate;
+            el.playbackRate = videoRate(el, rate, fpsRef.current);
             el.play().catch(() => {});
         });
     }, []);
@@ -208,8 +226,7 @@ export function usePlaybackController({
             return;
         }
 
-        const leaderTime = leader.currentTime;
-        const newFrame = leaderTime * fpsRef.current;
+        const newFrame = leader.currentTime * videoFps(leader, fpsRef.current);
 
         if (newFrame >= totalFramesRef.current) {
             if (isLoopingRef.current) {
@@ -250,15 +267,16 @@ export function usePlaybackController({
         followerCheckCounter.current++;
         if (followerCheckCounter.current >= FOLLOWER_CHECK_INTERVAL) {
             followerCheckCounter.current = 0;
-            const toleranceSec = FOLLOWER_DRIFT_TOLERANCE_FRAMES / fpsRef.current;
             const rate = playbackRateRef.current;
             videoRefs.current.forEach((el, id) => {
                 if (id === leaderId) return;
-                if (Math.abs(el.currentTime - leaderTime) > toleranceSec) {
-                    el.currentTime = leaderTime;
+                const elFps = videoFps(el, fpsRef.current);
+                if (Math.abs(el.currentTime * elFps - newFrame) > FOLLOWER_DRIFT_TOLERANCE_FRAMES) {
+                    el.currentTime = newFrame / elFps;
                 }
-                if (Math.abs(el.playbackRate - rate) > 0.01) {
-                    el.playbackRate = rate;
+                const elRate = videoRate(el, rate, fpsRef.current);
+                if (Math.abs(el.playbackRate - elRate) > 0.01) {
+                    el.playbackRate = elRate;
                 }
             });
         }
@@ -285,7 +303,8 @@ export function usePlaybackController({
             const d = el.duration;
             setDuration((prev) => Math.max(prev, d));
             // Container fps differs from the real capture fps, so map video time to frames by the true frame count.
-            if (knownFrameCountRef.current > 0) fpsRef.current = knownFrameCountRef.current / d;
+            if (knownFrameCountRef.current > 0) fpsByVideo.set(el, knownFrameCountRef.current / d);
+            else fpsByVideo.delete(el);
             const frames = knownFrameCountRef.current > 0 ? knownFrameCountRef.current : Math.floor(d * fpsRef.current);
             if (totalFramesRef.current === 0 || frames < totalFramesRef.current) {
                 totalFramesRef.current = frames;
@@ -318,7 +337,7 @@ export function usePlaybackController({
             const leaderId = leaderIdRef.current;
             const leader = leaderId ? videoRefs.current.get(leaderId) : null;
             if (leader) {
-                const pauseFrame = Math.floor(leader.currentTime * fpsRef.current);
+                const pauseFrame = Math.floor(leader.currentTime * videoFps(leader, fpsRef.current));
                 seekAllToFrame(pauseFrame);
             }
         } else {
@@ -346,8 +365,7 @@ export function usePlaybackController({
         currentFrameRef.current = clamped;
         updateOverlays(clamped);
         setCurrentFrame(clamped);
-        const targetTime = fpsRef.current > 0 ? clamped / fpsRef.current : 0;
-        videoRefs.current.forEach((el) => { el.currentTime = targetTime; });
+        videoRefs.current.forEach((el) => { el.currentTime = clamped / videoFps(el, fpsRef.current); });
     }, [stopLoop, pauseAllVideos, updateOverlays]);
 
     const handleSeekCommit = useCallback((frame: number) => {
@@ -371,7 +389,7 @@ export function usePlaybackController({
     const handlePlaybackRateChange = useCallback((rate: number) => {
         playbackRateRef.current = rate;
         setPlaybackRate(rate);
-        videoRefs.current.forEach((el) => { el.playbackRate = rate; });
+        videoRefs.current.forEach((el) => { el.playbackRate = videoRate(el, rate, fpsRef.current); });
     }, []);
 
     const handleSeekToStart = useCallback(() => {
