@@ -154,6 +154,7 @@ def bake_rig_action(
             channels[bi] = [
                 ("rotation_quaternion", rot[lo:hi, bi], 2 * math.degrees(1))
             ]
+            # shortcut: only the root bone keeps location, so shoulders and thighs sit at rest offsets; key child locations if a consumer reads them
             if pb.parent is None:
                 channels[bi].append(("location", loc[lo:hi, bi], 100.0))
             x = np.concatenate([c[1] for c in channels[bi]], axis=1)
