@@ -14,6 +14,7 @@ from freemocap.system.default_paths import (
     ANNOTATED_VIDEOS_FOLDER_NAME,
     SYNCHRONIZED_VIDEOS_FOLDER_NAME,
     get_blend_export_path,
+    get_legacy_blend_export_path,
 )
 
 OUTPUT_DATA_FOLDER_NAME = "output_data"
@@ -139,9 +140,12 @@ def raise_if_not_blender_ready(
 
 
 def _find_blend_file(recording_folder: Path) -> Path | None:
-    exported = get_blend_export_path(recording_folder)
-    if exported.is_file():
-        return exported
+    for exported in (
+        get_blend_export_path(recording_folder),
+        get_legacy_blend_export_path(recording_folder),
+    ):
+        if exported.is_file():
+            return exported
     expected = recording_folder / f"{recording_folder.stem}.blend"
     if expected.is_file():
         return expected

@@ -10,6 +10,7 @@ import {
     CharucoObservation,
     CharucoPoint
 } from "@/services/server/server-helpers/image-overlay/charuco-types";
+import {TARGET_FRAMES_PER_CAMERA} from "@/services/server/server-helpers/image-overlay/calibration-readiness";
 
 const STATUS_HOLD_MS = 700;
 
@@ -60,10 +61,6 @@ export class CharucoOverlayRenderer extends BaseOverlayRenderer {
     }
 
     private drawCharucoOverlay(observation: CharucoObservation): void {
-        if (observation.done) {
-            this.drawDone();
-            return;
-        }
         this.ctx.save();
 
         // Draw ArUco markers first (behind Charuco corners)
@@ -82,22 +79,33 @@ export class CharucoOverlayRenderer extends BaseOverlayRenderer {
         // Draw info overlay
         this.drawCharucoInfo(observation);
 
+        if (observation.badge) {
+            this.drawBadge(observation.badge);
+        }
+
         this.ctx.restore();
     }
 
-    private drawDone(): void {
+    private drawBadge(badge: NonNullable<CharucoObservation['badge']>): void {
         const { width, height } = this.offscreenCanvas;
-        const size = Math.round(Math.min(width, height) * 0.12);
-        this.ctx.save();
+        const size = Math.round(Math.min(width, height) * 0.06);
+        if (badge.target) {
+            const border = Math.round(Math.min(width, height) * 0.03);
+            this.ctx.strokeStyle = '#00E5FF';
+            this.ctx.lineWidth = border;
+            this.ctx.strokeRect(border * 2.5, border * 2.5, width - border * 5, height - border * 5);
+        }
+        const text = `${Math.min(badge.frames, TARGET_FRAMES_PER_CAMERA)}/${TARGET_FRAMES_PER_CAMERA} · ${badge.criteria}/4 · L${badge.linked ? '✓' : '✗'}`;
         this.ctx.font = `bold ${size}px sans-serif`;
-        this.ctx.textAlign = 'center';
+        this.ctx.textAlign = 'right';
         this.ctx.textBaseline = 'top';
-        this.ctx.lineWidth = Math.max(3, size / 10);
+        this.ctx.lineWidth = Math.max(3, size / 6);
         this.ctx.strokeStyle = '#000000';
-        this.ctx.fillStyle = '#00FF00';
-        this.ctx.strokeText('DONE', width / 2, size / 2);
-        this.ctx.fillText('DONE', width / 2, size / 2);
-        this.ctx.restore();
+        this.ctx.fillStyle = badge.done ? '#00FF00' : '#FFFFFF';
+        const x = width - size * 1.2;
+        const y = size * 1.2;
+        this.ctx.strokeText(text, x, y);
+        this.ctx.fillText(text, x, y);
     }
 
     private readonly lastSeen = new Map<string, { good: number; partial: number }>();

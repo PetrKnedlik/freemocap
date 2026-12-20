@@ -61,7 +61,7 @@ def _build_charuco_tracker_from_config(node_config: CameraNodeConfig):
             if isinstance(kp_det, CharucoDetectorConfig):
                 board_def = kp_det.board
                 break
-    return build_charuco_tracker(board_def)
+    return build_charuco_tracker(board_def, skip_when_idle=True)
 
 
 def _build_skeleton_tracker_from_config(node_config: CameraNodeConfig):

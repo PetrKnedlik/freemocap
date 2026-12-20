@@ -1,6 +1,6 @@
 import type {CharucoObservation} from './charuco-types';
 import {
-    addObservations, criteriaMet, emptyReadiness, frameFeatures, GUIDED_STEPS, isReady, pairKey,
+    addObservations, cameraBadge, criteriaMet, emptyReadiness, frameFeatures, GUIDED_STEPS, isCameraDone, isReady, linkBridges, pairKey,
     TARGET_FRAMES_PER_CAMERA, TARGET_FRAMES_PER_PAIR, unlinkedCameras,
 } from './calibration-readiness';
 
@@ -53,12 +53,24 @@ check(r.cameras.a.count >= TARGET_FRAMES_PER_CAMERA && r.pairs[pairKey('a', 'b')
 check(isReady(r, ['a', 'b']), 'ready with one criterion missing on one camera');
 check(!isReady(r, ['a', 'b', 'c']), 'unseen camera blocks ready');
 const tiltStep = GUIDED_STEPS.find((s) => s.key === 'tilt')!;
-check(!tiltStep.done(r, ['a', 'b']) && tiltStep.done(r, ['a']), 'tilt step tracks all cameras');
-check(tiltStep.blocking(r, ['a', 'b']).join() === 'still needed: b', 'tilt step names the camera');
+check(tiltStep.done(r, ['a', 'b']), 'tilt optional once b has 3 of 4');
+check(tiltStep.blocking(r, ['a', 'b', 'c']).join() === 'still needed: c', 'tilt step names the undiverse camera');
 const center = GUIDED_STEPS[0];
 check(center.blocking(r, ['a', 'b']).length === 0, 'center step clear');
 const cb = center.blocking(r, ['a', 'b', 'c']).join(' | ');
-check(cb === 'few frames: c 0/15 | not linked: c', `center blocker ${cb}`);
+check(cb === 'few frames: c 0/15', `center blocker ${cb}`);
+const link = GUIDED_STEPS.find((s) => s.key === 'link')!;
+check(link.done(r, ['a', 'b']), 'link done when a and b share 30');
+check(link.blocking(r, ['a', 'b', 'c']).join() === 'c + a 0/30', `link blocker ${link.blocking(r, ['a', 'b', 'c']).join()}`);
+check(isCameraDone(r, ['a', 'b'], 'a') && !isCameraDone(r, ['a', 'b', 'c'], 'c'), 'done needs link');
+const island = emptyReadiness();
+island.pairs[pairKey('l', 'r')] = 40;
+island.pairs[pairKey('x', 'y')] = 50;
+island.pairs[pairKey('y', 'z')] = 50;
+island.pairs[pairKey('l', 'z')] = 8;
+check(!cameraBadge(island, ['l', 'r', 'x', 'y', 'z'], 'l', new Set()).linked, 'pair island is not linked');
+const br = linkBridges(island, ['l', 'r', 'x', 'y', 'z']);
+check(br.map((b) => `${b.camera}>${b.partner}:${b.shared}`).join() === 'l>z:8,r>x:0', `bridges ${JSON.stringify(br)}`);
 check(unlinkedCameras(r, ['a', 'b', 'c'], 10).join() === 'c', 'largest group kept');
 check(unlinkedCameras(emptyReadiness(), ['a', 'b'], 10).join() === 'a,b', 'nothing linked lists every camera');
 console.log('calibration-readiness OK');

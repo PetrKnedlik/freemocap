@@ -30,11 +30,13 @@ def test_put_notes_saves_file(client, tmp_path):
         "label": "axe hits",
         "processed": True,
         "reference_video": "",
+        "blend_name": "",
     }
     assert load_notes(tmp_path).model_dump() == {
         "label": "axe hits",
         "processed": True,
         "reference_video": "",
+        "blend_name": "",
     }
 
 
@@ -44,11 +46,12 @@ def test_put_one_field_keeps_the_other(client, tmp_path):
     response = client.put(
         "/playback/notes", json={"recordingFolderPath": folder, "processed": True}
     )
-    assert response.json() == {"label": "axe", "processed": True, "reference_video": ""}
+    assert response.json() == {"label": "axe", "processed": True, "reference_video": "", "blend_name": ""}
     assert load_notes(tmp_path).model_dump() == {
         "label": "axe",
         "processed": True,
         "reference_video": "",
+        "blend_name": "",
     }
 
 
@@ -70,4 +73,5 @@ def test_broken_notes_file_loads_defaults(tmp_path):
         "label": "",
         "processed": False,
         "reference_video": "",
+        "blend_name": "",
     }

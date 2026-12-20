@@ -48,7 +48,7 @@ export interface CalibrationState {
 }
 
 const DEFAULT_CALIBRATION_CONFIG: CalibrationConfig = {
-    charucoBoard: { squares_x: 5, squares_y: 3, square_length_mm: 54 },
+    charucoBoard: { squares_x: 5, squares_y: 3, square_length_mm: 55 },
     minSharedViewsPerCamera: 200,
     autoStopOnMinViewCount: true,
     solverMethod: 'anipose',

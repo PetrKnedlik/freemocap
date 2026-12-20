@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime
@@ -78,11 +79,30 @@ def get_default_freemocap_recordings_path() -> str:
     return str(Path(get_default_freemocap_base_folder_path()) / "recordings")
 
 
-def get_blend_export_path(recording_folder: str | Path) -> Path:
+def get_legacy_blend_export_path(recording_folder: str | Path) -> Path:
     return (
         Path(get_default_freemocap_base_folder_path())
         / "exports"
         / f"{Path(recording_folder).name}.blend"
+    )
+
+
+def blend_file_stem(recording_folder: str | Path) -> str:
+    from freemocap.system.recording_status.recording_notes import load_notes
+
+    notes = load_notes(recording_folder)
+    raw = notes.blend_name or notes.label or Path(recording_folder).name
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", raw).strip(" .")
+    if stem.lower().endswith(".blend"):
+        stem = stem[: -len(".blend")]
+    return stem or Path(recording_folder).name
+
+
+def get_blend_export_path(recording_folder: str | Path) -> Path:
+    return (
+        Path(get_default_freemocap_base_folder_path())
+        / "exports"
+        / f"{blend_file_stem(recording_folder)}.blend"
     )
 
 

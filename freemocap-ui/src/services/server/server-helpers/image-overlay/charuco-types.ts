@@ -29,7 +29,13 @@ export const CharucoOverlaySchema = z.object({
     charuco_corners: z.array(CharucoPointSchema),
     aruco_markers: z.array(ArucoMarkerSchema),
     metadata: CharucoMetadataSchema,
-    done: z.boolean().optional(),
+    badge: z.object({
+        frames: z.number(),
+        criteria: z.number(),
+        linked: z.boolean(),
+        done: z.boolean(),
+        target: z.boolean(),
+    }).optional(),
 });
 
 // Schema for the websocket message containing multiple camera observations

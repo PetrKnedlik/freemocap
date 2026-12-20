@@ -122,6 +122,7 @@ export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, rec, 
     const label = useCameraLabel();
     const [name, setName] = useState("");
     const [renameKey, setRenameKey] = useState(0);
+    const blendNameRef = useRef<HTMLInputElement>(null);
     const {triggerBlenderExport, isExporting, effectiveBlenderExePath, error: blenderError, lastBlendFilePath} = useBlender();
     const dispatch = useAppDispatch();
     const cameraIds = [...new Set((usePlaybackContext()?.loadedVideos ?? [])
@@ -144,6 +145,22 @@ export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, rec, 
         setMarkIn(null);
         setMarkOut(null);
         return true;
+    };
+
+    const saveBlendName = async (): Promise<boolean> => {
+        const value = blendNameRef.current?.value.trim() ?? "";
+        if (!rec || value === rec.notes.blend_name) return true;
+        try {
+            await dispatch(saveRecordingNotes({path: rec.path, notes: {blend_name: value}})).unwrap();
+            return true;
+        } catch (err) {
+            setError(`Could not save: ${String(err)}`);
+            return false;
+        }
+    };
+
+    const exportBlend = async () => {
+        if (recordingPath && await saveBlendName()) void triggerBlenderExport(recordingPath);
     };
 
     const rename = (index: number, value: string) => {
@@ -188,9 +205,27 @@ export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, rec, 
                         {cameraIds.map((id) => <option key={id} value={id}>Video: {label(id)}</option>)}
                     </select>
                 )}
+                {rec && (
+                    <input
+                        key={rec.path}
+                        ref={blendNameRef}
+                        className="input-field text md bg-middark br-1 p-1"
+                        title=".blend file name"
+                        placeholder={rec.notes.label || rec.name}
+                        defaultValue={rec.notes.blend_name}
+                        onBlur={() => void saveBlendName()}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                            else if (e.key === "Escape") {
+                                e.currentTarget.value = rec.notes.blend_name;
+                                e.currentTarget.blur();
+                            }
+                        }}
+                    />
+                )}
                 <ButtonSm
                     text={isExporting ? "Exporting…" : "Export to Blender"}
-                    onClick={() => recordingPath && void triggerBlenderExport(recordingPath)}
+                    onClick={() => void exportBlend()}
                     disabled={!recordingPath || !effectiveBlenderExePath || isExporting}
                     className="quaternary"
                 />

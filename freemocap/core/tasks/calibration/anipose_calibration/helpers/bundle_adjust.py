@@ -8,6 +8,7 @@ and overwrites intrinsics fields per `camera_model_solver_ops`.
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal
 
 import cv2
@@ -181,8 +182,8 @@ def iterative_bundle_adjustment(
     damping_end: float = 1,
     max_nfev: int = 200,
     ftol: float = 1e-4,
-    num_samples_per_iteration: int = 100,
-    num_samples_full: int = 1000,
+    num_samples_per_iteration: int = 2000,
+    num_samples_full: int = 20000,
     error_threshold: float = 0.3,
 ) -> float:
     """Iterative bundle adjustment with a decaying outlier-rejection schedule.
@@ -561,6 +562,48 @@ def _initialize_params_bundle(
 # =============================================================================
 
 
+NOVELTY_PX = 5.0
+NOVELTY_MIN_CORNERS = 4
+
+
+def drop_near_duplicate_frames(
+    all_rows: list[list[dict[str, Any]]], min_motion_px: float = NOVELTY_PX
+) -> list[list[dict[str, Any]]]:
+    def corners(row: dict[str, Any]) -> dict[int, NDArray[np.float64]]:
+        if row["ids"] is None:
+            return {}
+        pts = np.reshape(row["corners"], (-1, 2))
+        return {
+            i: p
+            for i, p in zip(np.ravel(row["ids"]).tolist(), pts)
+            if np.isfinite(p).all()
+        }
+
+    by_frame = [
+        {r["framenum"]: c for r in rows if len(c := corners(r)) >= NOVELTY_MIN_CORNERS}
+        for rows in all_rows
+    ]
+    frames = sorted(set().union(*by_frame))
+    last: list[dict[int, NDArray[np.float64]]] = [{} for _ in all_rows]
+    keep = set()
+    for f in frames:
+        seen = [(ci, cams[f]) for ci, cams in enumerate(by_frame) if f in cams]
+        for ci, pts in seen:
+            prev = last[ci]
+            if (
+                any(k not in prev for k in pts)
+                or np.mean([np.linalg.norm(pts[k] - prev[k]) for k in pts])
+                >= min_motion_px
+            ):
+                keep.add(f)
+                break
+        if f in keep:
+            for ci, pts in seen:
+                last[ci] = pts
+    logger.info(f"Near-duplicate filter keeps {len(keep)}/{len(frames)} frames")
+    return [[r for r in rows if r["framenum"] in keep] for rows in all_rows]
+
+
 def calibrate_cameras_from_rows(
     cameras: list[CameraModel],
     all_rows: list[list[dict[str, Any]]],
@@ -577,6 +620,7 @@ def calibrate_cameras_from_rows(
             f"Detection count ({len(all_rows)}) != camera count ({num_cameras})"
         )
 
+    all_rows = drop_near_duplicate_frames(all_rows)
     logger.info(f"Calibrating {num_cameras} cameras")
     for cam_idx, (rows, camera) in enumerate(zip(all_rows, cameras)):
         logger.info(
@@ -602,8 +646,15 @@ def calibrate_cameras_from_rows(
         camera.intrinsics.cy = float(matrix[1, 2])
 
     logger.info("Estimating board poses...")
-    for i, (row, cam) in enumerate(zip(all_rows, cameras)):
-        all_rows[i] = charuco_board_ops.estimate_pose_rows(board, cam, row)
+    with ThreadPoolExecutor(max_workers=num_cameras) as pool:
+        all_rows = list(
+            pool.map(
+                lambda rows_cam: charuco_board_ops.estimate_pose_rows(
+                    board, rows_cam[1], rows_cam[0]
+                ),
+                zip(all_rows, cameras),
+            )
+        )
 
     for cam_idx, (rows, camera) in enumerate(zip(all_rows, cameras)):
         valid_poses = sum(

@@ -24,6 +24,7 @@ export interface RecordingNotes {
     label: string;
     processed: boolean;
     reference_video: string;
+    blend_name: string;
 }
 
 export const saveRecordingNotes = createAsyncThunk<

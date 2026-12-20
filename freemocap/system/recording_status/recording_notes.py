@@ -18,6 +18,7 @@ class RecordingNotes(BaseModel):
     label: str = ""
     processed: bool = False
     reference_video: str = ""
+    blend_name: str = ""
 
 
 def load_notes(recording_folder_path: str | Path) -> RecordingNotes:
@@ -37,6 +38,7 @@ def update_notes(
     with _lock:
         notes = load_notes(recording_folder_path).model_copy(update=changes)
         notes.label = notes.label.strip()
+        notes.blend_name = notes.blend_name.strip()
         path = Path(recording_folder_path) / NOTES_FILE_NAME
         tmp = path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(notes.model_dump(), indent=2), encoding="utf-8")

@@ -15,7 +15,6 @@ export const TARGET_TILT_DEG = 25;
 export const TARGET_CELLS = 6;
 export const MIN_CRITERIA_PER_CAMERA = 3;
 export const CENTER_STEP_FRAMES_PER_CAMERA = 15;
-export const CENTER_STEP_FRAMES_PER_PAIR = 10;
 
 export interface FrameFeatures {
     cx: number;
@@ -211,13 +210,31 @@ export function isReady(r: CalibrationReadiness, cameraIds: string[]): boolean {
     return isConnected(r, cameraIds, TARGET_FRAMES_PER_PAIR);
 }
 
-export function isCameraDone(r: CalibrationReadiness, cameraId: string): boolean {
+export function isCameraDone(r: CalibrationReadiness, cameraIds: string[], cameraId: string): boolean {
     if ((r.cameras[cameraId]?.count ?? 0) < TARGET_FRAMES_PER_CAMERA || !isDiverse(r.cameras[cameraId])) return false;
-    return Object.entries(r.pairs).some(([k, n]) => n >= TARGET_FRAMES_PER_PAIR && k.split('|').includes(cameraId));
+    return isLinked(r, cameraIds, cameraId);
+}
+
+export interface Bridge {
+    camera: string;
+    partner: string;
+    shared: number;
+}
+
+export function linkBridges(r: CalibrationReadiness, cameraIds: string[]): Bridge[] {
+    if (cameraIds.length <= 1) return [];
+    const group = largestGroup(r, cameraIds, TARGET_FRAMES_PER_PAIR);
+    const anchors = group.size > 1 ? [...group] : cameraIds;
+    return unlinkedCameras(r, cameraIds, TARGET_FRAMES_PER_PAIR).map((camera) => {
+        const partners = anchors.filter((p) => p !== camera);
+        const shared = (p: string) => r.pairs[pairKey(camera, p)] ?? 0;
+        const best = partners.reduce((a, b) => (shared(b) > shared(a) ? b : a), partners[0]);
+        return { camera, partner: best, shared: shared(best) };
+    });
 }
 
 export interface GuidedStep {
-    key: 'center' | Criterion;
+    key: 'center' | Criterion | 'link';
     title: string;
     hint: string;
     blocking: (r: CalibrationReadiness, cameraIds: string[], label?: (id: string) => string) => string[];
@@ -227,7 +244,7 @@ export interface GuidedStep {
 const step = (s: Omit<GuidedStep, 'done'>): GuidedStep => ({ ...s, done: (r, ids) => s.blocking(r, ids).length === 0 });
 
 const missing = (c: Criterion) => (r: CalibrationReadiness, ids: string[], label = (id: string) => id): string[] => {
-    const lacking = ids.filter((id) => !criteriaMet(r.cameras[id])[c]);
+    const lacking = ids.filter((id) => !criteriaMet(r.cameras[id])[c] && !isDiverse(r.cameras[id]));
     return lacking.length ? [`still needed: ${lacking.map(label).join(', ')}`] : [];
 };
 
@@ -238,27 +255,61 @@ export const GUIDED_STEPS: GuidedStep[] = [
         blocking: (r, ids, label = (id) => id) => {
             const low = ids.filter((id) => (r.cameras[id]?.count ?? 0) < CENTER_STEP_FRAMES_PER_CAMERA)
                 .map((id) => `${label(id)} ${r.cameras[id]?.count ?? 0}/${CENTER_STEP_FRAMES_PER_CAMERA}`);
-            const unlinked = unlinkedCameras(r, ids, CENTER_STEP_FRAMES_PER_PAIR);
-            return [
-                ...(low.length ? [`few frames: ${low.join(', ')}`] : []),
-                ...(unlinked.length ? [`not linked: ${unlinked.map(label).join(', ')}`] : []),
-            ];
+            return low.length ? [`few frames: ${low.join(', ')}`] : [];
         },
     }),
     step({ key: 'scale', title: 'Far and close', hint: 'Walk back, then come close (board still fully visible)', blocking: missing('scale') }),
     step({ key: 'vertical', title: 'High and low', hint: 'Raise the board overhead, then lower it near the floor', blocking: missing('vertical') }),
     step({ key: 'tilt', title: 'Tilt', hint: 'Tilt the board ~30-45° left/right and up/down', blocking: missing('tilt') }),
     step({ key: 'edges', title: 'Image edges', hint: 'Move to the sides so the board reaches each camera’s edges and corners', blocking: missing('edges') }),
+    step({
+        key: 'link', title: 'Link cameras',
+        hint: 'Hold the board where both named cameras see it at once, keep it moving',
+        blocking: (r, ids, label = (id) => id) => linkBridges(r, ids).map(
+            ({ camera, partner, shared }) => `${label(camera)} + ${label(partner)} ${shared}/${TARGET_FRAMES_PER_PAIR}`,
+        ),
+    }),
 ];
 
-export const liveReadiness = { active: false, boardColumns: 4, state: emptyReadiness() };
+export const isOptionalNow = (c: Criterion, r: CalibrationReadiness, ids: string[]): boolean =>
+    ids.some((id) => !criteriaMet(r.cameras[id])[c]);
+
+export interface CameraBadge {
+    frames: number;
+    criteria: number;
+    linked: boolean;
+    done: boolean;
+    target: boolean;
+}
+
+export const liveReadiness = {
+    active: false,
+    boardColumns: 4,
+    state: emptyReadiness(),
+    cameraIds: [] as string[],
+    targets: new Set<string>(),
+};
+
+export function cameraBadge(r: CalibrationReadiness, cameraIds: string[], cameraId: string, targets: Set<string>): CameraBadge {
+    const s = r.cameras[cameraId];
+    return {
+        frames: s?.count ?? 0,
+        criteria: Object.values(criteriaMet(s)).filter(Boolean).length,
+        linked: isLinked(r, cameraIds, cameraId),
+        done: isCameraDone(r, cameraIds, cameraId),
+        target: targets.has(cameraId),
+    };
+}
 
 export function trackLiveReadiness(overlays: Record<string, CharucoObservation>): Record<string, CharucoObservation> {
     if (!liveReadiness.active) return overlays;
     addObservations(liveReadiness.state, overlays, liveReadiness.boardColumns);
     const marked: Record<string, CharucoObservation> = {};
     for (const [k, obs] of Object.entries(overlays)) {
-        marked[k] = { ...obs, done: isCameraDone(liveReadiness.state, obs.camera_id) };
+        marked[k] = {
+            ...obs,
+            badge: cameraBadge(liveReadiness.state, liveReadiness.cameraIds, obs.camera_id, liveReadiness.targets),
+        };
     }
     return marked;
 }

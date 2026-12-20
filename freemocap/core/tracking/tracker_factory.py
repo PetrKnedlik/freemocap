@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 import skellytracker.core.detectors.keypoint_detectors.charuco  # noqa: F401 (registry)
-import freemocap.core.tracking.robust_charuco_detector  # noqa: F401 (registry)
+from freemocap.core.tracking.robust_charuco_detector import DarkeningRetryDetector
 import freemocap.core.tracking.model_cache_paths  # noqa: F401 (cache dirs)
 import skellytracker.core.detectors.keypoint_detectors.mediapipe  # noqa: F401 (registry)
 import skellytracker.core.detectors.keypoint_detectors.rtmpose  # noqa: F401 (registry)
@@ -69,6 +69,7 @@ _onnx_session_build_lock = threading.Lock()
 
 def build_charuco_tracker(
     board_def: CharucoBoardDefinition,
+    skip_when_idle: bool = False,
 ) -> tuple[Tracker, CpuSession]:
     """Build a charuco board tracker backed by a CpuSession.
 
@@ -85,6 +86,11 @@ def build_charuco_tracker(
         ]
     )
     tracker = Tracker.create(config, {"cpu": session})
+    for stage in tracker.stages:
+        for detector in stage.keypoint_detectors:
+            retry = getattr(detector, "_cv2_detector", None)
+            if isinstance(retry, DarkeningRetryDetector):
+                retry.skip_when_idle = skip_when_idle
     return tracker, session
 
 

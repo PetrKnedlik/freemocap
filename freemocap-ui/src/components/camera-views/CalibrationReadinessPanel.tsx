@@ -6,25 +6,61 @@ import {useCalibration} from "@/hooks/useCalibration";
 import {useServer} from "@/services/server/ServerContextProvider";
 import {useCameraLabel} from "@/utils/cameraLabel";
 import {
+    CENTER_STEP_FRAMES_PER_CAMERA,
     CRITERIA,
+    CalibrationReadiness,
+    Criterion,
     criteriaMet,
     emptyReadiness,
     GUIDED_STEPS,
+    GuidedStep,
+    isDiverse,
     isLinked,
+    isOptionalNow,
     liveReadiness,
     isReady,
+    linkBridges,
     MIN_CRITERIA_PER_CAMERA,
-    pairKey,
     TARGET_FRAMES_PER_CAMERA,
     TARGET_FRAMES_PER_PAIR,
-    unlinkedCameras,
 } from "@/services/server/server-helpers/image-overlay/calibration-readiness";
 
 const GREEN = "#00FF00";
 const ORANGE = "#FF9900";
 const GREY = "#777777";
 const YELLOW = "#FFE066";
+const DIM_GREEN = "#5f9f5f";
 const COLUMNS = [...CRITERIA.map((c) => c[0].toUpperCase()), "L"];
+const isCriterion = (k: string): k is Criterion => (CRITERIA as string[]).includes(k);
+
+function stepTargets(step: GuidedStep | undefined, r: CalibrationReadiness, ids: string[]): string[] {
+    if (!step) return [];
+    if (step.key === "link") {
+        const first = linkBridges(r, ids)[0];
+        return first ? [first.camera, first.partner] : [];
+    }
+    if (step.key === "center") return ids.filter((id) => (r.cameras[id]?.count ?? 0) < CENTER_STEP_FRAMES_PER_CAMERA);
+    const c = step.key;
+    return ids.filter((id) => !criteriaMet(r.cameras[id])[c] && !isDiverse(r.cameras[id]));
+}
+
+function remainingActions(r: CalibrationReadiness, ids: string[], label: (id: string) => string): string[] {
+    const lines: string[] = [];
+    for (const id of ids) {
+        const n = r.cameras[id]?.count ?? 0;
+        if (n < TARGET_FRAMES_PER_CAMERA) lines.push(`${label(id)}: ${n}/${TARGET_FRAMES_PER_CAMERA}, keep the board moving in its view`);
+        if (!isDiverse(r.cameras[id])) {
+            const met = criteriaMet(r.cameras[id]);
+            const need = MIN_CRITERIA_PER_CAMERA - CRITERIA.filter((c) => met[c]).length;
+            const open = CRITERIA.filter((c) => !met[c]).map((c) => c[0].toUpperCase()).join(" / ");
+            lines.push(`${label(id)}: needs ${need} more of ${open}`);
+        }
+    }
+    for (const b of linkBridges(r, ids)) {
+        lines.push(`${label(b.camera)}: hold board where ${label(b.camera)} AND ${label(b.partner)} both see it (${b.shared}/${TARGET_FRAMES_PER_PAIR})`);
+    }
+    return lines;
+}
 
 export const CalibrationReadinessPanel: React.FC = () => {
     const isRecording = useAppSelector(selectCalibrationIsRecording);
@@ -56,6 +92,7 @@ export const CalibrationReadinessPanel: React.FC = () => {
     }, [isRecording, config.charucoBoard.squares_x]);
 
     const r = liveReadiness.state;
+    liveReadiness.cameraIds = cameraIds;
     const ready = isRecording && isReady(r, cameraIds);
 
     useEffect(() => {
@@ -69,11 +106,8 @@ export const CalibrationReadinessPanel: React.FC = () => {
     const stepState = GUIDED_STEPS.map((s) => ({step: s, done: s.done(r, cameraIds), skipped: skipped.has(s.key)}));
     const current = stepState.find((s) => !s.done && !s.skipped);
     const noData = Object.keys(r.lastFrame).length === 0;
-    const unlinked = unlinkedCameras(r, cameraIds, TARGET_FRAMES_PER_PAIR);
-    const blocking = current ? current.step.blocking(r, cameraIds, label) : unlinked.length ? [`not linked: ${unlinked.map(label).join(", ")}`] : [];
-    const openPairs = cameraIds
-        .flatMap((a, i) => cameraIds.slice(i + 1).map((b) => [a, b, r.pairs[pairKey(a, b)] ?? 0] as const))
-        .filter(([, , n]) => n > 0 && n < TARGET_FRAMES_PER_PAIR);
+    const blocking = current ? current.step.blocking(r, cameraIds, label) : remainingActions(r, cameraIds, label);
+    liveReadiness.targets = new Set(ready ? [] : stepTargets(current?.step, r, cameraIds));
     const title = ready ? "READY: stop & calibrate"
         : noData ? "NO LIVE BOARD DATA: click Live"
         : current ? current.step.title.toUpperCase()
@@ -105,11 +139,14 @@ export const CalibrationReadinessPanel: React.FC = () => {
                 </div>
             )}
             <div style={{fontSize: 24}}>
-                {stepState.map(({step, done, skipped: sk}) => (
-                    <div key={step.key} style={{color: done ? GREEN : sk ? GREY : step === current?.step ? ORANGE : "#ccc"}}>
-                        {done ? "✓" : sk ? "–" : "○"} {step.title}
-                    </div>
-                ))}
+                {stepState.map(({step, done, skipped: sk}) => {
+                    const optional = done && isCriterion(step.key) && isOptionalNow(step.key, r, cameraIds);
+                    return (
+                        <div key={step.key} style={{color: optional ? DIM_GREEN : done ? GREEN : sk ? GREY : step === current?.step ? ORANGE : "#ccc"}}>
+                            {done ? "✓" : sk ? "–" : "○"} {step.title}{optional ? " (optional)" : ""}
+                        </div>
+                    );
+                })}
             </div>
             <table style={{fontSize: 30, borderCollapse: "collapse", textAlign: "center"}}>
                 <thead>
@@ -138,13 +175,6 @@ export const CalibrationReadinessPanel: React.FC = () => {
                     })}
                 </tbody>
             </table>
-            {openPairs.length > 0 && (
-                <div style={{fontSize: 22}}>
-                    {openPairs.map(([a, b, n]) => (
-                        <div key={`${a}|${b}`} style={{color: ORANGE}}>{label(a)}+{label(b)} {n}/{TARGET_FRAMES_PER_PAIR}</div>
-                    ))}
-                </div>
-            )}
             <table style={{fontSize: 16, color: "#aaa", fontWeight: 400, marginTop: "auto"}}>
                 <tbody>
                     {[
@@ -155,6 +185,7 @@ export const CalibrationReadinessPanel: React.FC = () => {
                         ["E", "board reached the image edges"],
                         ["", `need ${MIN_CRITERIA_PER_CAMERA} of S V T E`],
                         ["L", `linked to the others (${TARGET_FRAMES_PER_PAIR} shared frames)`],
+                        ["Tile", "cyan border = work with this camera now"],
                     ].map(([k, v]) => (
                         <tr key={v}><td style={{paddingRight: 10, fontWeight: 700}}>{k}</td><td>{v}</td></tr>
                     ))}
