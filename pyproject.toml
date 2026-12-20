@@ -232,6 +232,7 @@ runtime-evaluated-decorators = [
 exempt-modules = ["typing", "typing_extensions"]
 
 [tool.pyright]
+extraPaths = ["../skellycam"]
 exclude = [
     "**/node_modules",
     "**/__pycache__",
