@@ -11,6 +11,7 @@ import {
 } from "@/store/slices/pipelines";
 import { stopPipeline } from "@/store/slices/pipelines/pipelines-thunks";
 import IconButton from "@/components/ui-components/IconButton";
+import { useCameraLabel } from "@/utils/cameraLabel";
 
 function formatTimeAgo(timestamp: number): string {
   const seconds = Math.floor((Date.now() - timestamp) / 1000);
@@ -96,6 +97,7 @@ export default function PipelineGroupCard({
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { api } = useElectronIPC();
+  const label = useCameraLabel();
 
   const overallProgress =
     group.aggregator?.progress ??
@@ -234,7 +236,7 @@ export default function PipelineGroupCard({
               <SubProgressBar
                 key={node.pipelineId}
                 pipeline={node}
-                label={`Camera: ${cameraId}`}
+                label={label(cameraId)}
               />
             );
           })}

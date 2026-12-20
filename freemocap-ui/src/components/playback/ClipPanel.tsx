@@ -6,6 +6,7 @@ import {useBlender} from "@/hooks/useBlender";
 import {useAppDispatch} from "@/store";
 import {RecordingListEntry, saveRecordingNotes} from "@/store/slices/recording-status/recording-status-thunks";
 import {usePlaybackContext} from "@/components/playback/PlaybackContext";
+import {useCameraLabel} from "@/utils/cameraLabel";
 
 export interface AnimationClip {
     name: string;
@@ -118,6 +119,7 @@ interface ClipPanelProps {
 
 export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, rec, currentFrame, onSeek}) => {
     const {clips, markIn, markOut, setMarkIn, setMarkOut, error, setError, save} = state;
+    const label = useCameraLabel();
     const [name, setName] = useState("");
     const [renameKey, setRenameKey] = useState(0);
     const {triggerBlenderExport, isExporting, effectiveBlenderExePath, error: blenderError, lastBlendFilePath} = useBlender();
@@ -183,7 +185,7 @@ export const ClipPanel: React.FC<ClipPanelProps> = ({state, recordingPath, rec, 
                             .unwrap().catch((err: unknown) => setError(`Could not save: ${String(err)}`))}
                     >
                         <option value="">Video: first</option>
-                        {cameraIds.map((id) => <option key={id} value={id}>Video: {id}</option>)}
+                        {cameraIds.map((id) => <option key={id} value={id}>Video: {label(id)}</option>)}
                     </select>
                 )}
                 <ButtonSm

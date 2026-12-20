@@ -2,6 +2,7 @@ import React, {memo, useEffect, useMemo, useRef} from 'react';
 import {useServer} from '@/services/server/ServerContextProvider';
 import {backendColor, frontendColor} from '@/components/framerate-viewer/FrameRateViewer';
 import {useZoomTransform} from '@/hooks/useZoomTransform';
+import {useCameraLabel} from '@/utils/cameraLabel';
 
 interface CameraViewProps {
     cameraIndex: number;
@@ -21,7 +22,8 @@ const FPS_UPDATE_INTERVAL_MS = 1000;
  *
  * Zoom is provided by useZoomTransform (scroll-to-zoom, drag-to-pan, pinch-to-zoom).
  */
-export const CameraView: React.FC<CameraViewProps> = memo(({cameraIndex, cameraId, scale, maxWidth }) => {
+export const CameraView: React.FC<CameraViewProps> = memo(({cameraId, scale, maxWidth }) => {
+    const label = useCameraLabel();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const displayFpsRef = useRef<HTMLSpanElement>(null);
     const serverFpsRef = useRef<HTMLSpanElement>(null);
@@ -97,7 +99,7 @@ export const CameraView: React.FC<CameraViewProps> = memo(({cameraIndex, cameraI
                 }}
             >
                 <div className="camera-stats flex" style={{ fontSize: '10px', marginTop: '2px', gap: '6px', whiteSpace: 'nowrap' }}>
-                    <span style={{color:'#aaa'}}>#{cameraIndex} - {cameraId}</span>
+                    <span style={{color:'#aaa'}}>{label(cameraId)}</span>
                     <span style={{ color: frontendColor }}>
                         D:<span ref={displayFpsRef} style={{display: 'inline-block', minWidth: '5ch', textAlign: 'right'}}>--</span>
                     </span>

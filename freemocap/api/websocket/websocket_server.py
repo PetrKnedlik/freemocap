@@ -19,7 +19,12 @@ from skellycam.api.websocket.websocket_server import ServerFramerateCalculator
 from skellycam.utilities.skelly_logger import get_logger
 from freemocap.system.logging.log_queue_consumer import FRONTEND_LOG_QUEUE
 from skellylogs.handlers.websocket_log_queue_handler import MIN_LOG_LEVEL_FOR_WEBSOCKET
-from starlette.websockets import WebSocket, WebSocketState, WebSocketDisconnect
+from starlette.websockets import (
+    WebSocket,
+    WebSocketDisconnect,
+    WebSocketDisconnected,
+    WebSocketState,
+)
 
 from freemocap.api.websocket.tracker_schema_message import (
     TrackerSchemasMessage,
@@ -218,7 +223,7 @@ class WebsocketServer:
                 previous_state = state_dict
         except asyncio.CancelledError:
             pass
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, WebSocketDisconnected):
             logger.info("Client disconnected, ending app-state sender task...")
         except Exception as e:
             logger.exception(f"Error in app-state sender: {e.__class__}: {e}")
@@ -365,7 +370,7 @@ class WebsocketServer:
                             server_calc.clear()
                             display_tracker.clear()
                     self._last_framerate_send_time = now
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, WebSocketDisconnected):
             logger.api("Client disconnected, ending Frontend Image relay task...")
         except asyncio.CancelledError:
             pass
@@ -402,7 +407,7 @@ class WebsocketServer:
                     await await_10ms()
         except asyncio.CancelledError:
             logger.debug("Log relay task cancelled")
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, WebSocketDisconnected):
             logger.info("Client disconnected, ending log relay task...")
         except Exception as e:
             logger.exception(
@@ -508,6 +513,8 @@ class WebsocketServer:
 
         except asyncio.CancelledError:
             logger.debug("Client message handler task cancelled")
+        except (WebSocketDisconnect, WebSocketDisconnected):
+            logger.info("Client disconnected, ending client message handler...")
         except Exception as e:
             logger.exception(f"Error handling client message: {e.__class__}: {e}")
             self._websocket_should_continue = False

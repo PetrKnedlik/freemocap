@@ -9,6 +9,7 @@ import {
   cameraSelectionToggled,
 } from "@/store/slices/cameras/cameras-slice";
 import { Camera } from "@/store/slices/cameras/cameras-types";
+import { useCameraLabel } from "@/utils/cameraLabel";
 import Checkbox from "@/components/ui-components/Checkbox";
 import IconButton from "@/components/ui-components/IconButton";
 
@@ -51,6 +52,7 @@ const getConfigSummary = (config: any): string[] => {
 export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
   const dispatch = useAppDispatch();
   const { t } = useTranslation();
+  const label = useCameraLabel();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [modalPos, setModalPos] = useState({ top: 80, left: 40 });
   const settingsBtnRef = useRef<HTMLButtonElement>(null);
@@ -118,7 +120,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
               className="text sm text-white text-nowrap"
               
             >
-              Camera {camera.index}
+              {label(camera.id)}
             </p>
             <p
               className="text sm text-gray text-nowrap"

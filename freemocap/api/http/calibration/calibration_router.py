@@ -238,7 +238,7 @@ async def stop_calibration_recording(
     app = get_freemocap_app()
     try:
         snapshot_images = _latest_camera_images() if request.process else {}
-        recording_info = await app.stop_recording_all()
+        recording_info = await app.stop_recording_all(discard=not request.process)
         if recording_info is None:
             logger.warning("No active recording to stop")
             return {"success": True}
@@ -277,8 +277,9 @@ async def stop_calibration_recording(
             f"Recording stopped - saved to: {recording_info.full_recording_path}"
         )
         if not request.process:
-            deleted = recording_info.delete_recording_folder()
-            logger.info(f"Calibration recording cancelled, deleted {deleted}")
+            logger.info(
+                "Calibration recording cancelled, deleting it in the background"
+            )
             return {"success": True, "recording_name": recording_info.recording_name}
         pipeline = await app.create_posthoc_calibration_pipeline(
             recording_info=recording_info,

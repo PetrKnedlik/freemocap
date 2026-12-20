@@ -1,7 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import ReactDOM from 'react-dom';
 import {useAppDispatch, useAppSelector} from '@/store';
-import {cameraDesiredConfigUpdated, configCopiedToAll, savedSettingsCleared} from '@/store/slices/cameras/cameras-slice';
+import {cameraDesiredConfigUpdated, cameraNicknameSet, configCopiedToAll, savedSettingsCleared} from '@/store/slices/cameras/cameras-slice';
+import {defaultNickname} from '@/utils/cameraLabel';
 import {camerasConnectOrUpdate} from '@/store/slices/cameras/cameras-thunks';
 import {selectCameras} from '@/store/slices/cameras';
 import {
@@ -45,6 +46,7 @@ export const CameraSettingsModal: React.FC<CameraSettingsModalProps> = ({camera,
     const dispatch = useAppDispatch();
     const allCameras = useAppSelector(selectCameras);
     const otherCamerasCount = allCameras.length - 1;
+    const nickname = useAppSelector((s) => s.cameras.nicknames[camera.id] ?? '');
     const [pos, setPos] = useState(initialPos);
     const modalRef = useRef<HTMLDivElement>(null);
 
@@ -97,6 +99,17 @@ export const CameraSettingsModal: React.FC<CameraSettingsModalProps> = ({camera,
                         />
                     </div>
                 </div>
+
+                <Row label="Nickname">
+                    <input
+                        className="input-field text md bg-middark br-1 p-1"
+                        value={nickname}
+                        placeholder={defaultNickname(camera, allCameras)}
+                        maxLength={12}
+                        title="Short name shown everywhere, e.g. FL, FC, BR (from the actor's view)"
+                        onChange={e => dispatch(cameraNicknameSet({cameraId: camera.id, nickname: e.target.value}))}
+                    />
+                </Row>
 
                 {/* Rotate */}
                 <Row label="Rotate">

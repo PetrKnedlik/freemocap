@@ -88,7 +88,10 @@ class FreemocapApplication:
             recording_info=recording_info,
         )
 
-    async def stop_recording_all(self) -> RecordingInfo | None:
+    async def stop_recording_all(self, discard: bool = False) -> RecordingInfo | None:
+        if discard:
+            discarded = await self.camera_group_manager.discard_recording_all_groups()
+            return discarded[0] if discarded else None
         recording_infos = await self.camera_group_manager.stop_recording_all_groups()
         if len(recording_infos) == 0:
             logger.warning("No recordings were stopped.")

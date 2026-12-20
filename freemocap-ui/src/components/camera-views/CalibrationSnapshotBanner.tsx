@@ -2,6 +2,7 @@ import React, {useEffect, useState} from "react";
 import {serverUrls} from "@/services";
 import {useAppSelector} from "@/store/hooks";
 import {selectCalibrationIsRecording} from "@/store/slices/calibration";
+import {useCameraLabel} from "@/utils/cameraLabel";
 
 interface CameraCheck {
     status: "ok" | "moved" | "unknown" | "no_snapshot";
@@ -16,14 +17,15 @@ interface SnapshotCheck {
 const CHECK_DELAY_MS = 3000;
 const OK_VISIBLE_MS = 8000;
 
-const describe = (id: string, c: CameraCheck): string => {
-    if (c.status === "moved") return c.shift_px === null ? `${id} changed` : `${id} moved ${c.shift_px.toFixed(0)} px`;
-    if (c.status === "unknown") return `${id} can't be matched`;
-    return `${id} has no snapshot`;
+const describe = (name: string, c: CameraCheck): string => {
+    if (c.status === "moved") return c.shift_px === null ? `${name} changed` : `${name} moved ${c.shift_px.toFixed(0)} px`;
+    if (c.status === "unknown") return `${name} can't be matched`;
+    return `${name} has no snapshot`;
 };
 
 export const CalibrationSnapshotBanner: React.FC<{ cameraIds: string[] }> = ({cameraIds}) => {
     const isCalibrating = useAppSelector(selectCalibrationIsRecording);
+    const label = useCameraLabel();
     const [result, setResult] = useState<SnapshotCheck | null>(null);
     const [visible, setVisible] = useState(false);
     const cameraKey = [...cameraIds].sort().join("|");
@@ -74,7 +76,7 @@ export const CalibrationSnapshotBanner: React.FC<{ cameraIds: string[] }> = ({ca
                 {result.valid ? "CALIBRATION STILL VALID" : "CAMERAS MOVED: RECALIBRATE"}
             </div>
             {problems.length > 0 && (
-                <div style={{fontSize: 18}}>{problems.map(([id, c]) => describe(id, c)).join(" · ")}</div>
+                <div style={{fontSize: 18}}>{problems.map(([id, c]) => describe(label(id), c)).join(" · ")}</div>
             )}
         </div>
     );

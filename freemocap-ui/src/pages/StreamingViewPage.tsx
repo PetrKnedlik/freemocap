@@ -5,6 +5,9 @@ import { CameraViewsGrid } from "@/components/camera-views/CameraViewsGrid";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { ThreeJsCanvas } from "@/components/viewport3d/ThreeJsCanvas";
 import { SettingsOverlay } from "@/components/ui-components/SettingsOverlay";
+import { CalibrationReadinessPanel } from "@/components/camera-views/CalibrationReadinessPanel";
+import { useAppSelector } from "@/store/hooks";
+import { selectCalibrationIsRecording } from "@/store/slices/calibration";
 
 export type LayoutDirection = "vertical" | "horizontal";
 
@@ -33,7 +36,7 @@ export const StreamingViewPage = () => {
     setResetKey((v) => v + 1);
   }, []);
 
-  const isHorizontal = settings.layoutDirection === "horizontal";
+  const isCalibrating = useAppSelector(selectCalibrationIsRecording);
 
   return (
     <React.Fragment>
@@ -45,7 +48,7 @@ export const StreamingViewPage = () => {
         />
 
         <div className="flex-1 overflow-hidden">
-          {settings.show3dView ? (
+          {settings.show3dView || isCalibrating ? (
             <PanelGroup
               key={`main-panels-${resetKey}-${settings.layoutDirection}`}
               direction={settings.layoutDirection}
@@ -71,9 +74,13 @@ export const StreamingViewPage = () => {
               />
 
               <Panel defaultSize={40} minSize={10}>
-                <div className="h-full 3d-viewport-master">
-                  <ThreeJsCanvas />
-                </div>
+                {isCalibrating ? (
+                  <CalibrationReadinessPanel />
+                ) : (
+                  <div className="h-full 3d-viewport-master">
+                    <ThreeJsCanvas />
+                  </div>
+                )}
               </Panel>
             </PanelGroup>
           ) : (

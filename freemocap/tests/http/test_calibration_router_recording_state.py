@@ -111,7 +111,7 @@ class TestCalibrationRecordingStatePublishing:
             assert isinstance(call_args[0][1], CalibrationRecordingStateMessage)
             assert call_args[0][1].is_active is False
 
-    def test_cancel_deletes_recording_and_discards_observations(
+    def test_cancel_discards_recording_and_observations(
         self, client, mock_app, tmp_path
     ):
         recording_info = RecordingInfo(
@@ -135,7 +135,7 @@ class TestCalibrationRecordingStatePublishing:
             },
         )
         assert response.status_code == 200
-        assert not (tmp_path / "take").exists()
+        mock_app.stop_recording_all.assert_awaited_once_with(discard=True)
         mock_app.create_posthoc_calibration_pipeline.assert_not_awaited()
         for pipeline in mock_app.realtime_pipeline_manager.pipelines.values():
             assert pipeline.pubsub.publish.call_args[0][1].discard is True

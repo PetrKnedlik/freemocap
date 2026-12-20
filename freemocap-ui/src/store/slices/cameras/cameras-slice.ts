@@ -16,6 +16,9 @@ import {
     PersistedCameraSettingsMap,
     savePersistedCameraSettings,
 } from './camera-settings-storage';
+import {loadFromStorage, saveToStorage} from '../../persistence';
+
+const NICKNAMES_KEY = 'cameras.nicknames';
 
 // Persist all current camera desired configs + selection to localStorage
 function persistAllCameraSettings(state: CamerasState): void {
@@ -33,12 +36,20 @@ const initialState: CamerasState = {
     autoApply: true,
     filterVirtualCameras: true,
     error: null,
+    nicknames: loadFromStorage<Record<string, string>>(NICKNAMES_KEY, {}),
 };
 
 export const cameraSlice = createSlice({
     name: 'cameras',
     initialState,
     reducers: {
+        cameraNicknameSet: (state, action: PayloadAction<{cameraId: string; nickname: string}>) => {
+            const nickname = action.payload.nickname.trim();
+            if (nickname) state.nicknames[action.payload.cameraId] = nickname;
+            else delete state.nicknames[action.payload.cameraId];
+            saveToStorage(NICKNAMES_KEY, state.nicknames);
+        },
+
         // ========== Selection ==========
         cameraSelectionToggled: (state, action: PayloadAction<string>) => {
             const camera = state.cameras.find(cam => cam.id === action.payload);
@@ -244,4 +255,5 @@ export const {
     autoApplyToggled,
     filterVirtualCamerasToggled,
     savedSettingsCleared,
+    cameraNicknameSet,
 } = cameraSlice.actions;

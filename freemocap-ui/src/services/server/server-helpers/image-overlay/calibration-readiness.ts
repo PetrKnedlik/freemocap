@@ -1,4 +1,4 @@
-import type {CharucoObservation} from './charuco-types';
+import type { CharucoObservation } from './charuco-types';
 
 export const MIN_CORNERS_PER_FRAME = 7;
 export const TARGET_FRAMES_PER_CAMERA = 60;
@@ -46,7 +46,7 @@ export interface CalibrationReadiness {
 export type Criterion = 'scale' | 'vertical' | 'tilt' | 'edges';
 export const CRITERIA: Criterion[] = ['scale', 'vertical', 'tilt', 'edges'];
 
-export const emptyReadiness = (): CalibrationReadiness => ({cameras: {}, pairs: {}, lastFrame: {}});
+export const emptyReadiness = (): CalibrationReadiness => ({ cameras: {}, pairs: {}, lastFrame: {} });
 
 const emptyStats = (): CameraStats => ({
     count: 0, cells: 0, minScale: Infinity, maxScale: 0, minY: Infinity, maxY: -Infinity, maxTilt: 0, last: null,
@@ -57,7 +57,7 @@ export const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : 
 const DEG = 180 / Math.PI;
 
 export function frameFeatures(obs: CharucoObservation, boardColumns: number): FrameFeatures | null {
-    const {image_width: w, image_height: h} = obs.metadata;
+    const { image_width: w, image_height: h } = obs.metadata;
     const pts = obs.charuco_corners;
     if (pts.length < 3 || !w || !h) return null;
     let cells = 0;
@@ -107,7 +107,7 @@ function isNovel(f: FrameFeatures, last: FrameFeatures | null): boolean {
 }
 
 export function addObservations(r: CalibrationReadiness, overlays: Record<string, CharucoObservation>, boardColumns = 4): void {
-    const goodByFrame = new Map<number, {ids: string[]; novel: boolean}>();
+    const goodByFrame = new Map<number, { ids: string[]; novel: boolean }>();
     for (const obs of Object.values(overlays)) {
         if (r.lastFrame[obs.camera_id] === obs.frame_number) continue;
         r.lastFrame[obs.camera_id] = obs.frame_number;
@@ -126,12 +126,12 @@ export function addObservations(r: CalibrationReadiness, overlays: Record<string
             s.maxY = Math.max(s.maxY, f.cy);
             s.maxTilt = Math.max(s.maxTilt, f.tilt);
         }
-        const g = goodByFrame.get(obs.frame_number) ?? {ids: [], novel: false};
+        const g = goodByFrame.get(obs.frame_number) ?? { ids: [], novel: false };
         g.ids.push(obs.camera_id);
         g.novel ||= novel;
         goodByFrame.set(obs.frame_number, g);
     }
-    for (const {ids, novel} of goodByFrame.values()) {
+    for (const { ids, novel } of goodByFrame.values()) {
         if (!novel) continue;
         for (let i = 0; i < ids.length; i++) {
             for (let j = i + 1; j < ids.length; j++) {
@@ -149,7 +149,7 @@ const countBits = (n: number): number => {
 };
 
 export function criteriaMet(s: CameraStats | undefined): Record<Criterion, boolean> {
-    if (!s || s.count === 0) return {scale: false, vertical: false, tilt: false, edges: false};
+    if (!s || s.count === 0) return { scale: false, vertical: false, tilt: false, edges: false };
     return {
         scale: s.maxScale / s.minScale >= TARGET_SCALE_RATIO,
         vertical: s.maxY - s.minY >= TARGET_VERTICAL_SPREAD,
@@ -162,9 +162,8 @@ export function isDiverse(s: CameraStats | undefined): boolean {
     return Object.values(criteriaMet(s)).filter(Boolean).length >= MIN_CRITERIA_PER_CAMERA;
 }
 
-export function isConnected(r: CalibrationReadiness, cameraIds: string[], minPair: number): boolean {
-    if (cameraIds.length <= 1) return true;
-    const linked = new Set([cameraIds[0]]);
+function linkedGroup(r: CalibrationReadiness, cameraIds: string[], minPair: number, start: string): Set<string> {
+    const linked = new Set([start]);
     let grew = true;
     while (grew) {
         grew = false;
@@ -177,7 +176,33 @@ export function isConnected(r: CalibrationReadiness, cameraIds: string[], minPai
             }
         }
     }
-    return linked.size === cameraIds.length;
+    return linked;
+}
+
+function largestGroup(r: CalibrationReadiness, cameraIds: string[], minPair: number): Set<string> {
+    let best = new Set<string>();
+    for (const id of cameraIds) {
+        if (best.has(id)) continue;
+        const group = linkedGroup(r, cameraIds, minPair, id);
+        if (group.size > best.size) best = group;
+    }
+    return best;
+}
+
+export function unlinkedCameras(r: CalibrationReadiness, cameraIds: string[], minPair: number): string[] {
+    const best = largestGroup(r, cameraIds, minPair);
+    if (best.size <= 1 && cameraIds.length > 1) return cameraIds;
+    return cameraIds.filter((id) => !best.has(id));
+}
+
+export function isLinked(r: CalibrationReadiness, cameraIds: string[], cameraId: string): boolean {
+    if (cameraIds.length <= 1) return true;
+    const best = largestGroup(r, cameraIds, TARGET_FRAMES_PER_PAIR);
+    return best.size > 1 && best.has(cameraId);
+}
+
+export function isConnected(r: CalibrationReadiness, cameraIds: string[], minPair: number): boolean {
+    return cameraIds.length <= 1 || linkedGroup(r, cameraIds, minPair, cameraIds[0]).size === cameraIds.length;
 }
 
 export function isReady(r: CalibrationReadiness, cameraIds: string[]): boolean {
@@ -195,32 +220,45 @@ export interface GuidedStep {
     key: 'center' | Criterion;
     title: string;
     hint: string;
+    blocking: (r: CalibrationReadiness, cameraIds: string[], label?: (id: string) => string) => string[];
     done: (r: CalibrationReadiness, cameraIds: string[]) => boolean;
 }
 
-const allMeet = (c: Criterion) => (r: CalibrationReadiness, ids: string[]) => ids.every((id) => criteriaMet(r.cameras[id])[c]);
+const step = (s: Omit<GuidedStep, 'done'>): GuidedStep => ({ ...s, done: (r, ids) => s.blocking(r, ids).length === 0 });
+
+const missing = (c: Criterion) => (r: CalibrationReadiness, ids: string[], label = (id: string) => id): string[] => {
+    const lacking = ids.filter((id) => !criteriaMet(r.cameras[id])[c]);
+    return lacking.length ? [`still needed: ${lacking.map(label).join(', ')}`] : [];
+};
 
 export const GUIDED_STEPS: GuidedStep[] = [
-    {
+    step({
         key: 'center', title: 'Center: turn to each camera',
         hint: 'Stand in the middle, slowly turn the board toward every camera',
-        done: (r, ids) => ids.every((id) => (r.cameras[id]?.count ?? 0) >= CENTER_STEP_FRAMES_PER_CAMERA)
-            && isConnected(r, ids, CENTER_STEP_FRAMES_PER_PAIR),
-    },
-    {key: 'scale', title: 'Far and close', hint: 'Walk back, then come close (board still fully visible)', done: allMeet('scale')},
-    {key: 'vertical', title: 'High and low', hint: 'Raise the board overhead, then lower it near the floor', done: allMeet('vertical')},
-    {key: 'tilt', title: 'Tilt', hint: 'Tilt the board ~30-45° left/right and up/down', done: allMeet('tilt')},
-    {key: 'edges', title: 'Image edges', hint: 'Move to the sides so the board reaches each camera’s edges and corners', done: allMeet('edges')},
+        blocking: (r, ids, label = (id) => id) => {
+            const low = ids.filter((id) => (r.cameras[id]?.count ?? 0) < CENTER_STEP_FRAMES_PER_CAMERA)
+                .map((id) => `${label(id)} ${r.cameras[id]?.count ?? 0}/${CENTER_STEP_FRAMES_PER_CAMERA}`);
+            const unlinked = unlinkedCameras(r, ids, CENTER_STEP_FRAMES_PER_PAIR);
+            return [
+                ...(low.length ? [`few frames: ${low.join(', ')}`] : []),
+                ...(unlinked.length ? [`not linked: ${unlinked.map(label).join(', ')}`] : []),
+            ];
+        },
+    }),
+    step({ key: 'scale', title: 'Far and close', hint: 'Walk back, then come close (board still fully visible)', blocking: missing('scale') }),
+    step({ key: 'vertical', title: 'High and low', hint: 'Raise the board overhead, then lower it near the floor', blocking: missing('vertical') }),
+    step({ key: 'tilt', title: 'Tilt', hint: 'Tilt the board ~30-45° left/right and up/down', blocking: missing('tilt') }),
+    step({ key: 'edges', title: 'Image edges', hint: 'Move to the sides so the board reaches each camera’s edges and corners', blocking: missing('edges') }),
 ];
 
-export const liveReadiness = {active: false, boardColumns: 4, state: emptyReadiness()};
+export const liveReadiness = { active: false, boardColumns: 4, state: emptyReadiness() };
 
 export function trackLiveReadiness(overlays: Record<string, CharucoObservation>): Record<string, CharucoObservation> {
     if (!liveReadiness.active) return overlays;
     addObservations(liveReadiness.state, overlays, liveReadiness.boardColumns);
     const marked: Record<string, CharucoObservation> = {};
     for (const [k, obs] of Object.entries(overlays)) {
-        marked[k] = {...obs, done: isCameraDone(liveReadiness.state, obs.camera_id)};
+        marked[k] = { ...obs, done: isCameraDone(liveReadiness.state, obs.camera_id) };
     }
     return marked;
 }

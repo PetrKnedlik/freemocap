@@ -1,7 +1,7 @@
 import type {CharucoObservation} from './charuco-types';
 import {
     addObservations, criteriaMet, emptyReadiness, frameFeatures, GUIDED_STEPS, isReady, pairKey,
-    TARGET_FRAMES_PER_CAMERA, TARGET_FRAMES_PER_PAIR,
+    TARGET_FRAMES_PER_CAMERA, TARGET_FRAMES_PER_PAIR, unlinkedCameras,
 } from './calibration-readiness';
 
 function check(cond: boolean, message: string): void {
@@ -54,4 +54,11 @@ check(isReady(r, ['a', 'b']), 'ready with one criterion missing on one camera');
 check(!isReady(r, ['a', 'b', 'c']), 'unseen camera blocks ready');
 const tiltStep = GUIDED_STEPS.find((s) => s.key === 'tilt')!;
 check(!tiltStep.done(r, ['a', 'b']) && tiltStep.done(r, ['a']), 'tilt step tracks all cameras');
+check(tiltStep.blocking(r, ['a', 'b']).join() === 'still needed: b', 'tilt step names the camera');
+const center = GUIDED_STEPS[0];
+check(center.blocking(r, ['a', 'b']).length === 0, 'center step clear');
+const cb = center.blocking(r, ['a', 'b', 'c']).join(' | ');
+check(cb === 'few frames: c 0/15 | not linked: c', `center blocker ${cb}`);
+check(unlinkedCameras(r, ['a', 'b', 'c'], 10).join() === 'c', 'largest group kept');
+check(unlinkedCameras(emptyReadiness(), ['a', 'b'], 10).join() === 'a,b', 'nothing linked lists every camera');
 console.log('calibration-readiness OK');

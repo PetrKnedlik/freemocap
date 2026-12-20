@@ -10,7 +10,6 @@ import {selectAutoApply, selectCameras, selectIsLoading} from "@/store/slices/ca
 import {selectIsAnyRecording} from "@/store/slices/recording/recording-slice";
 import {useGridLayout} from "@/hooks/useGridLayout";
 import CameraEmptyState from "@/components/ui-components/camerasEmptyState";
-import {CalibrationReadinessBanner} from "./CalibrationReadinessBanner";
 import {CalibrationSnapshotBanner} from "./CalibrationSnapshotBanner";
 
 interface CameraViewsGridProps {
@@ -101,7 +100,6 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
             className="streaming-page-camera-feed-inner pos-rel overflow-hidden w-full h-full"
             style={{minHeight: 300}}
         >
-            <CalibrationReadinessBanner cameraIds={sortedCameraIds} />
             <CalibrationSnapshotBanner cameraIds={sortedCameraIds} />
             {countdown !== null && countdown > 0 && (
                 <div

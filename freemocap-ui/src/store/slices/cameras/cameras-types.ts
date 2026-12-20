@@ -97,6 +97,7 @@ export interface CamerasState {
     autoApply: boolean;
     filterVirtualCameras: boolean;
     error: string | null;
+    nicknames: Record<string, string>;
 }
 
 // ==================== API Types ====================
