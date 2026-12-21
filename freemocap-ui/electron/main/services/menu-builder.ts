@@ -22,15 +22,7 @@ export type MenuAction =
     | 'load-test-data'
     | 'clear-active-recording'
     | 'toggle-fullscreen'
-    | 'toggle-locale'
-    | 'check-for-updates'
-    | 'start-tutorial'
-    | `change-locale:${string}`;
-
-export interface LocaleEntry {
-    code: string;
-    label: string;
-}
+    | 'start-tutorial';
 
 // All translatable menu label keys. Renderer sends these as a Record<MenuLabelKey, string>.
 export interface MenuLabels {
@@ -57,7 +49,6 @@ export interface MenuLabels {
     menuGitHubRepository: string;
     menuReportIssue: string;
     menuAbout: string;
-    menuCheckForUpdates: string;
     menuPlayback: string;
     menuShowPipelineProgress: string;
     // Keys reused from the existing i18n
@@ -66,7 +57,6 @@ export interface MenuLabels {
     settings: string;
     startRecording: string;
     stopRecording: string;
-    language: string;
 }
 
 // English fallback labels used until the renderer sends translated ones
@@ -94,7 +84,6 @@ const DEFAULT_LABELS: MenuLabels = {
     menuGitHubRepository: 'GitHub Repository',
     menuReportIssue: 'Report an Issue…',
     menuAbout: 'About FreeMoCap',
-    menuCheckForUpdates: 'Check for Updates…',
     menuPlayback: 'Playback',
     menuShowPipelineProgress: 'Show Pipeline Progress',
     home: 'Home',
@@ -102,7 +91,6 @@ const DEFAULT_LABELS: MenuLabels = {
     settings: 'Settings',
     startRecording: 'Start Recording',
     stopRecording: 'Stop Recording',
-    language: 'Language',
 };
 
 function sendMenuAction(action: MenuAction): void {
@@ -113,27 +101,7 @@ function sendMenuAction(action: MenuAction): void {
 
 const isMac = process.platform === 'darwin';
 
-function buildLanguageSubmenu(t: MenuLabels, locales: LocaleEntry[], currentLocale: string): MenuItemConstructorOptions {
-    return {
-        label: t.language,
-        submenu: [
-            {
-                label: 'Toggle Language',
-                accelerator: 'CmdOrCtrl+Shift+L',
-                click: () => sendMenuAction('toggle-locale'),
-            },
-            { type: 'separator' },
-            ...locales.map((locale): MenuItemConstructorOptions => ({
-                label: locale.label,
-                type: 'radio',
-                checked: locale.code === currentLocale,
-                click: () => sendMenuAction(`change-locale:${locale.code}`),
-            })),
-        ],
-    };
-}
-
-function buildFileMenu(t: MenuLabels, locales: LocaleEntry[], currentLocale: string): MenuItemConstructorOptions {
+function buildFileMenu(t: MenuLabels): MenuItemConstructorOptions {
     return {
         label: t.menuFile,
         submenu: [
@@ -143,7 +111,6 @@ function buildFileMenu(t: MenuLabels, locales: LocaleEntry[], currentLocale: str
                 click: () => sendMenuAction('open-recording-folder'),
             },
             { type: 'separator' },
-            buildLanguageSubmenu(t, locales, currentLocale),
             {
                 label: `${t.settings}…`,
                 accelerator: 'CmdOrCtrl+,',
@@ -316,11 +283,6 @@ function buildHelpMenu(t: MenuLabels): MenuItemConstructorOptions {
             },
             { type: 'separator' },
             {
-                label: t.menuCheckForUpdates,
-                click: () => sendMenuAction('check-for-updates'),
-            },
-            { type: 'separator' },
-            {
                 label: t.menuAbout,
                 click: () => sendMenuAction('navigate-settings'),
             },
@@ -330,12 +292,10 @@ function buildHelpMenu(t: MenuLabels): MenuItemConstructorOptions {
 
 export interface MenuBuildParams {
     labels?: Partial<MenuLabels>;
-    locales?: LocaleEntry[];
-    currentLocale?: string;
 }
 
 export function buildApplicationMenu(params: MenuBuildParams = {}): void {
-    const { labels, locales = [], currentLocale = 'en' } = params;
+    const { labels } = params;
     const t: MenuLabels = { ...DEFAULT_LABELS, ...labels };
     const template: MenuItemConstructorOptions[] = [];
 
@@ -363,7 +323,7 @@ export function buildApplicationMenu(params: MenuBuildParams = {}): void {
         });
     }
 
-    template.push(buildFileMenu(t, locales, currentLocale));
+    template.push(buildFileMenu(t));
     template.push(buildViewMenu(t));
     template.push(buildCameraMenu(t));
     template.push(buildRecordingMenu(t));

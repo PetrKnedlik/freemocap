@@ -9,10 +9,8 @@ import {selectVideoLoadFolder} from '@/store/slices/videos';
 import {activeRecordingCleared, activeRecordingSet} from '@/store/slices/active-recording';
 import {calibrationConfigUpdated} from '@/store/slices/calibration/calibration-slice';
 import {pipelineSnackbarShown} from '@/store/slices/pipelines';
-// import { localeChanged, selectLocale, localeToggled } from '@/store/slices/settings';
 import {isElectron, useElectronIPC} from '@/services/electron-ipc/electron-ipc';
 import {recordingsDirFromBaseFolder} from '@/utils/dataFolder';
-import {SUPPORTED_LOCALES} from '@/i18n';
 import {useTutorial} from '@/components/tutorial';
 import type {MenuAction} from '../../electron/main/services/menu-builder';
 
@@ -41,7 +39,6 @@ const MENU_LABEL_KEYS = [
     'menuGitHubRepository',
     'menuReportIssue',
     'menuAbout',
-    'menuCheckForUpdates',
     'menuPlayback',
     'menuShowPipelineProgress',
     'home',
@@ -49,14 +46,7 @@ const MENU_LABEL_KEYS = [
     'settings',
     'startRecording',
     'stopRecording',
-    'language',
 ] as const;
-
-// Build the locale entries array from the SUPPORTED_LOCALES config (once)
-const LOCALE_ENTRIES = Object.entries(SUPPORTED_LOCALES).map(([code, { label }]) => ({
-    code,
-    label,
-}));
 
 interface UseMenuActionsParams {
     onToggleSidebar: () => void;
@@ -65,14 +55,13 @@ interface UseMenuActionsParams {
 export function useMenuActions({ onToggleSidebar }: UseMenuActionsParams): void {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const { api } = useElectronIPC();
     const { startTour } = useTutorial();
 
     const isRecording = useAppSelector((state) => state.recording.isRecording);
-    // const currentLocale = useAppSelector(selectLocale);
 
-    // Send translated menu labels + locale list to the main process whenever the language changes
+    // Send translated menu labels to the main process
     useEffect(() => {
         if (!isElectron() || !window.electronAPI?.sendMenuLabels) return;
 
@@ -80,27 +69,14 @@ export function useMenuActions({ onToggleSidebar }: UseMenuActionsParams): void 
         for (const key of MENU_LABEL_KEYS) {
             labels[key] = t(key);
         }
-        window.electronAPI.sendMenuLabels({
-            labels,
-            locales: LOCALE_ENTRIES,
-            // currentLocale,
-        });
-    }, [t, i18n.language]);//, currentLocale]);
+        window.electronAPI.sendMenuLabels({ labels });
+    }, [t]);
 
     // Listen for menu actions dispatched from the native menu
     useEffect(() => {
         if (!isElectron() || !window.electronAPI?.onMenuAction) return;
 
         const cleanup = window.electronAPI.onMenuAction(async (action: string) => {
-            // Handle locale change actions (dynamic pattern: "change-locale:xx")
-            if (action.startsWith('change-locale:')) {
-                const localeCode = action.slice('change-locale:'.length);
-                // if (localeCode in SUPPORTED_LOCALES) {
-                //     dispatch(localeChanged(localeCode as SupportedLocale));
-                // }
-                return;
-            }
-
             const menuAction = action as MenuAction;
 
             switch (menuAction) {
@@ -145,11 +121,6 @@ export function useMenuActions({ onToggleSidebar }: UseMenuActionsParams): void 
                     dispatch(pauseUnpauseCameras());
                     break;
 
-                // Locale toggle
-                case 'toggle-locale':
-                    // dispatch(localeToggled());
-                    break;
-
                 // Recording actions
                 case 'start-recording':
                     if (!isRecording) {
@@ -160,11 +131,6 @@ export function useMenuActions({ onToggleSidebar }: UseMenuActionsParams): void 
                     if (isRecording) {
                         dispatch(stopRecording());
                     }
-                    break;
-
-                // Updates
-                case 'check-for-updates':
-                    window.dispatchEvent(new CustomEvent('check-for-updates'));
                     break;
 
                 // Help

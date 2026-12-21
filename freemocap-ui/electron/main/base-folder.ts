@@ -7,7 +7,7 @@ import {app} from 'electron';
  * Single source of truth for the FreeMoCap base data folder.
  *
  * The base data folder (default `~/freemocap_data`) holds every file FreeMoCap writes:
- * recordings, calibrations, logs, telemetry config, etc. The user can relocate it via the
+ * recordings, calibrations, logs, etc. The user can relocate it via the
  * Settings page.
  *
  * The *pointer* to that folder cannot live inside the folder itself (the folder is movable), so

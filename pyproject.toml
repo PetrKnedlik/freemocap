@@ -21,7 +21,6 @@ dependencies = [
     "skelly_synchronize",
     #skelly utils
     "skellylogs",
-    "skellypings",
     #    "skellymodels",
 ]
 
@@ -43,7 +42,6 @@ skelly_synchronize = { git = "https://github.com/freemocap/skellysync", branch =
 freemocap_blender_addon = { git = "https://github.com/freemocap/freemocap_blender_addon", branch = "main" }
 
 skellylogs = { git = "https://github.com/freemocap/skellylogs" }
-skellypings = { git = "https://github.com/freemocap/skellypings" }
 #skellymodels = { git = "https://github.com/freemocap/skellymodels" }
 
 [project.scripts]
@@ -245,5 +243,4 @@ ignore = [
     "freemocap/core/blender/helpers/bake_rig_action.py",
     "freemocap/core/blender/helpers/even_timing.py",
     "freemocap/core/blender/helpers/run_blender_export.py",
-    "freemocap/core/viz/blender/blender_trajectory_loader.py",
 ]

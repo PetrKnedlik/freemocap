@@ -1,13 +1,11 @@
 // src/hooks/useKeyboardShortcuts.ts
 import {useEffect} from "react";
 import {useAppDispatch} from "@/store";
-// import { localeToggled } from "@/store/slices/settings";
 import {pauseUnpauseCameras} from "@/store/slices/cameras";
 
 /**
  * Registers global keyboard shortcuts that should be active app-wide.
  *
- *   Ctrl+Shift+L  — toggle between the current locale and the previous one
  *   Shift+Space   — pause / unpause camera streaming
  */
 export function useKeyboardShortcuts(): void {
@@ -20,13 +18,6 @@ export function useKeyboardShortcuts(): void {
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
       ) {
-        return;
-      }
-
-      // Ctrl+Shift+L (or Cmd+Shift+L on macOS) — toggle language
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
-        e.preventDefault();
-        // dispatch(localeToggled());
         return;
       }
 

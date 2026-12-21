@@ -1,9 +1,7 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useElectronIPC } from '@/services';
 import { useServer } from '@/services/server/ServerContextProvider';
-import { LanguageSwitcher } from '@/components/languages/LanguageSwitcher';
 import { VersionChip } from '@/components/ui-components/VersionChip';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { camerasConnectOrUpdate, detectCameras } from '@/store/slices/cameras/cameras-thunks';
@@ -12,7 +10,6 @@ import { EXTERNAL_URLS } from '@/constants/external-urls';
 import ButtonSm from '@/components/ui-components/ButtonSm';
 import ButtonCard from '@/components/ui-components/ButtonCard';
 import IconButton from '@/components/ui-components/IconButton';
-import Checkbox from '@/components/ui-components/Checkbox';
 import { useTutorial } from '@/components/tutorial';
 
 interface WelcomeModalProps {
@@ -24,9 +21,6 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onClose }) => 
     const { t } = useTranslation();
     const navigate = useNavigate();
     const dispatch = useAppDispatch();
-    const [telemetryEnabled, setTelemetryEnabled] = useState<boolean>(true);
-    const [telemetryLoaded, setTelemetryLoaded] = useState<boolean>(false);
-    const { isElectron, api } = useElectronIPC();
     const { connectedCameraIds } = useServer();
     const cameras = useAppSelector(selectCameras);
     const filterVirtualCameras = useAppSelector(selectFilterVirtualCameras);
@@ -43,22 +37,6 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onClose }) => 
     }, [connectedCameraIds, open, onClose]);
 
     useEffect(() => {
-        const loadTelemetryPref = async (): Promise<void> => {
-            try {
-                if (isElectron && api) {
-                    const enabled = await api.telemetry.getEnabled.query();
-                    setTelemetryEnabled(enabled);
-                }
-            } catch (error) {
-                console.error('Failed to load telemetry preference:', error);
-            } finally {
-                setTelemetryLoaded(true);
-            }
-        };
-        loadTelemetryPref();
-    }, [isElectron, api]);
-
-    useEffect(() => {
         if (!open) return;
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
@@ -66,17 +44,6 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onClose }) => 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [open, onClose]);
-
-    const handleTelemetryToggle = useCallback(async (checked: boolean) => {
-        setTelemetryEnabled(checked);
-        try {
-            if (isElectron && api) {
-                await api.telemetry.setEnabled.mutate({ enabled: checked });
-            }
-        } catch (error) {
-            console.error('Failed to save telemetry preference:', error);
-        }
-    }, [isElectron, api]);
 
     const handleGoToCameras = useCallback(async () => {
         navigate('/streaming');
@@ -161,21 +128,6 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onClose }) => 
                                     className="full-width justify-center primary accent tour-nudge-pulse"
                                     onClick={handleStartTour}
                                 />
-                            </div>
-
-                            {/* Telemetry toggle */}
-                            {telemetryLoaded && (
-                                <div className="mt-2">
-                                    <Checkbox
-                                        label={t('sendAnonymousPings')}
-                                        checked={telemetryEnabled}
-                                        onChange={(e) => handleTelemetryToggle(e.target.checked)}
-                                    />
-                                </div>
-                            )}
-
-                            <div className="pos-abs top-10 left-10 fit-content">
-                                <LanguageSwitcher />
                             </div>
                         </div>
 

@@ -10,7 +10,6 @@ from freemocap.api.http.mocap.mocap_router import mocap_router
 from freemocap.api.http.onnx.onnx_router import onnx_router
 from freemocap.api.http.posthoc.posthoc_router import posthoc_router
 from freemocap.api.http.realtime.realtime_router import realtime_router
-from freemocap.api.http.telemetry.telemetry_router import telemetry_router
 
 APP_ROUTERS = [health_router, shutdown_router]
 
@@ -27,5 +26,4 @@ FREEMOCAP_ROUTERS = [
     ffmpeg_router,
     onnx_router,
     playback_router,
-    telemetry_router,
 ]

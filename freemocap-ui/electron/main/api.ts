@@ -6,17 +6,10 @@ import {parse as parseToml} from 'smol-toml';
 // Services
 import {PythonServer} from './services/python-server';
 import {app, dialog, shell} from 'electron';
-import pkg from 'electron-updater';
 import path from 'node:path';
 import fs from 'node:fs';
 import {APP_PATHS} from './app-paths';
 import {getBaseDataFolder, setBaseDataFolder, resetBaseDataFolder} from './base-folder';
-
-const { autoUpdater } = pkg;
-
-// Configure auto-updater (user triggers download manually)
-autoUpdater.autoDownload = false;
-autoUpdater.allowDowngrade = false;
 
 // Initialize tRPC
 const t = initTRPC.create({
@@ -89,39 +82,6 @@ function findLastSuccessfulCalibrationToml(): string | null {
     } catch {
         return null;
     }
-}
-
-// Telemetry config lives inside the base data folder (default ~/freemocap_data/telemetry_config.json)
-function getTelemetryConfigPath(): string {
-    return path.join(getBaseDataFolder(), 'telemetry_config.json');
-}
-
-interface TelemetryConfig {
-    telemetry_enabled: boolean;
-}
-
-function readTelemetryConfig(): TelemetryConfig {
-    const configPath = getTelemetryConfigPath();
-    try {
-        if (fs.existsSync(configPath)) {
-            const raw = fs.readFileSync(configPath, 'utf-8');
-            const parsed = JSON.parse(raw);
-            return { telemetry_enabled: Boolean(parsed.telemetry_enabled) };
-        }
-    } catch (err) {
-        console.error('Failed to read telemetry config:', err);
-    }
-    // Default: enabled
-    return { telemetry_enabled: true };
-}
-
-function writeTelemetryConfig(config: TelemetryConfig): void {
-    const configPath = getTelemetryConfigPath();
-    const dir = path.dirname(configPath);
-    if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-    }
-    fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n');
 }
 
 /**
@@ -449,58 +409,11 @@ export const api = t.router({
             }),
     }),
 
-    // Telemetry Settings
-    telemetry: t.router({
-        getEnabled: t.procedure
-            .query((): boolean => {
-                return readTelemetryConfig().telemetry_enabled;
-            }),
-
-        setEnabled: t.procedure
-            .input(z.object({ enabled: z.boolean() }))
-            .mutation(({ input }): boolean => {
-                writeTelemetryConfig({ telemetry_enabled: input.enabled });
-                return input.enabled;
-            }),
-    }),
-
-    // App Info & Updates
+    // App Info
     app: t.router({
         getVersion: t.procedure
             .query((): string => {
                 return app.getVersion();
-            }),
-
-        checkForUpdate: t.procedure
-            .mutation(async () => {
-                if (!app.isPackaged) {
-                    return { available: false, reason: 'dev-mode' };
-                }
-                try {
-                    const result = await autoUpdater.checkForUpdates();
-                    if (result && result.updateInfo) {
-                        return {
-                            available: result.updateInfo.version !== app.getVersion(),
-                            version: result.updateInfo.version,
-                            currentVersion: app.getVersion(),
-                        };
-                    }
-                    return { available: false };
-                } catch (error) {
-                    console.error('[AutoUpdater] Check failed:', error);
-                    return { available: false, error: String(error) };
-                }
-            }),
-
-        downloadUpdate: t.procedure
-            .mutation(async () => {
-                await autoUpdater.downloadUpdate();
-                return true;
-            }),
-
-        installUpdate: t.procedure
-            .mutation(() => {
-                autoUpdater.quitAndInstall(false, true);
             }),
     }),
 

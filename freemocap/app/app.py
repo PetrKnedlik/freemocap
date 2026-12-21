@@ -32,10 +32,6 @@ from freemocap.system.default_paths import (
     get_default_freemocap_base_folder_path,
     FREEMOCAP_FAVICON_ICO_PATH,
 )
-from freemocap.system.telemetry.telemetry import (
-    initialize_telemetry,
-    shutdown_telemetry,
-)
 
 logger = get_logger(__name__)
 
@@ -324,7 +320,6 @@ def _log_system_info() -> None:
         "skellytracker": _pkg_ver("skellytracker"),
         "skellyforge": _pkg_ver("skellyforge"),
         "skellylogs": _pkg_ver("skellylogs"),
-        "skellypings": _pkg_ver("skellypings"),
         "freemocap_blender_addon": _pkg_ver("freemocap_blender_addon"),
     }
 
@@ -377,9 +372,6 @@ async def app_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     base_path.mkdir(parents=True, exist_ok=True)
     logger.info(f"Base folder: {base_path}")
 
-    # Start anonymous usage telemetry (no-op if the user opted out)
-    initialize_telemetry()
-
     app_url = f"{PROTOCOL}://{HOSTNAME}:{app.state.port}"
 
     logger.success(
@@ -391,9 +383,6 @@ async def app_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # ===== SHUTDOWN =====
     logger.api("FreeMoCap API shutting down...")
-
-    # Flush any buffered telemetry before we tear the app down
-    shutdown_telemetry()
 
     app.state.global_kill_flag.value = True
 

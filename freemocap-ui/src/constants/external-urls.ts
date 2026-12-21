@@ -8,6 +8,4 @@ export const EXTERNAL_URLS = {
     DONATION_LINK: 'https://freemocap.org/about-us.html#donate',
     DOWNLOADS: 'https://freemocap.org/download.html',
     FREEMOCAP_ORG: 'https://freemocap.org',
-    TRANSLATION_LOCALES: 'https://github.com/freemocap/freemocap/blob/development/freemocap-ui/src/i18n/locales',
-    TRANSLATING_GUIDE: 'https://github.com/freemocap/freemocap/blob/development/TRANSLATING.md',
 } as const;

@@ -3,7 +3,6 @@ import {app, BrowserWindow, session} from 'electron';
 import {setupIPC} from './ipc';
 import {WindowManager} from './services/window-manager';
 import {API_TOKEN, API_TOKEN_HEADER, PythonServer} from './services/python-server';
-import {UpdateHandler} from './services/update-handler';
 import {LifecycleLogger} from './services/logger';
 import {buildApplicationMenu} from './services/menu-builder';
 // import os from 'node:os'; // Uncomment if needed for platform-specific checks
@@ -55,13 +54,7 @@ if (!gotTheLock) {
         buildApplicationMenu();
 
         // Create window
-        const mainWindow = WindowManager.createMainWindow();
-
-        // Initialize auto-updater (only in production)
-        if (!APP_ENVIRONMENT.IS_DEV) {
-            UpdateHandler.initialize(mainWindow);
-        }
-
+        WindowManager.createMainWindow();
     });
 
     app.on('window-all-closed', async () => {
@@ -79,7 +72,6 @@ if (!gotTheLock) {
     app.on('before-quit', async (event) => {
         event.preventDefault();
         console.log('App is quitting, cleaning up...');
-        UpdateHandler.shutdown();
         await PythonServer.shutdown();
         app.exit(0);
     });

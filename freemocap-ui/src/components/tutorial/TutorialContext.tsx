@@ -1,7 +1,6 @@
-import React, {createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState} from 'react';
+import React, {createContext, useCallback, useContext, useMemo, useReducer, useState} from 'react';
 import {loadFromStorage, saveToStorage} from '@/store/persistence';
 import {TOURS} from './tours';
-import {emitTourEvent} from './telemetry';
 import type {Tour, TourStep} from './types';
 
 // ─── Durable completion flag ──────────────────────────────────────────────────
@@ -141,16 +140,14 @@ export const TutorialProvider: React.FC<{children: React.ReactNode}> = ({childre
     const startTour = useCallback((tourId: string) => {
         const tour = TOURS[tourId];
         if (!tour) throw new Error(`Unknown tour id: ${tourId}`);
-        emitTourEvent('tour_started', {tourId});
         dispatch({type: 'START', tourId, stepId: tour.startStepId});
     }, []);
 
     // Natural end: the user advanced past the last step (a step whose next is empty).
     const completeTour = useCallback(() => {
-        emitTourEvent('tour_completed', {tourId: state.activeTourId, stepId: state.currentStepId});
         markCompleted();
         dispatch({type: 'END'});
-    }, [state.activeTourId, state.currentStepId, markCompleted]);
+    }, [markCompleted]);
 
     // Move to a step id; an empty/absent id means "past the end" → complete the tour.
     const goto = useCallback((stepId: string | undefined) => {
@@ -181,31 +178,14 @@ export const TutorialProvider: React.FC<{children: React.ReactNode}> = ({childre
     // Detour into the current step's "deeper" sub-tour (its first sub-step).
     const deeper = useCallback(() => {
         if (!currentStep?.deeper) return;
-        emitTourEvent('tour_deeper', {tourId: state.activeTourId, stepId: state.currentStepId});
         goto(currentStep.deeper);
-    }, [currentStep, goto, state.activeTourId, state.currentStepId]);
+    }, [currentStep, goto]);
 
-    // Early exit: skip button, Esc, or clicking the overlay backdrop. The step id
-    // records exactly where the user bailed — the key drop-off signal.
+    // Early exit: skip button, Esc, or clicking the overlay backdrop.
     const skip = useCallback(() => {
-        emitTourEvent('tour_skipped', {tourId: state.activeTourId, stepId: state.currentStepId, stepIndex, stepTotal});
         markCompleted();
         dispatch({type: 'END'});
-    }, [state.activeTourId, state.currentStepId, stepIndex, stepTotal, markCompleted]);
-
-    // Funnel middle: one event per step entry (forward or back), so drop-off
-    // between any two steps is visible. Keyed on step id so it fires once per view.
-    useEffect(() => {
-        if (!state.activeTourId || !state.currentStepId) return;
-        emitTourEvent('tour_step_viewed', {
-            tourId: state.activeTourId,
-            stepId: state.currentStepId,
-            stepIndex,
-            stepTotal,
-            kind: currentStep?.kind,
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.activeTourId, state.currentStepId]);
+    }, [markCompleted]);
 
     const value = useMemo<TutorialContextValue>(() => ({
         isTourActive: state.status === 'active',

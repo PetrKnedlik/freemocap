@@ -18,7 +18,7 @@ interface SettingsModalProps {
 
 /**
  * Application settings, shown as a modal (mirrors the mocap-setup-modal pattern).
- * Exposes the base data folder (change / reset-to-default / open) and the usage-pings toggle.
+ * Exposes the base data folder (change / reset-to-default / open).
  */
 export const SettingsModal: React.FC<SettingsModalProps> = ({open, onClose}) => {
     const {isElectron, api} = useElectronIPC();
@@ -28,7 +28,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({open, onClose}) => 
     const {startTour} = useTutorial();
 
     const [baseFolder, setBaseFolder] = useState<string>('');
-    const [telemetryEnabled, setTelemetryEnabled] = useState<boolean>(true);
     const [loaded, setLoaded] = useState<boolean>(false);
     const [busy, setBusy] = useState<boolean>(false);
     const [status, setStatus] = useState<string | null>(null);
@@ -43,13 +42,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({open, onClose}) => 
                 return;
             }
             try {
-                const [base, telemetry] = await Promise.all([
-                    api.fileSystem.getBaseDataFolder.query(),
-                    api.telemetry.getEnabled.query(),
-                ]);
+                const base = await api.fileSystem.getBaseDataFolder.query();
                 if (cancelled) return;
                 setBaseFolder(base);
-                setTelemetryEnabled(telemetry);
             } catch (err) {
                 console.error('Failed to load settings:', err);
             } finally {
@@ -128,15 +123,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({open, onClose}) => 
         onClose();
     }, [startTour, onClose]);
 
-    const handleTelemetryToggle = useCallback(async (checked: boolean) => {
-        setTelemetryEnabled(checked);
-        try {
-            if (api) await api.telemetry.setEnabled.mutate({enabled: checked});
-        } catch (err) {
-            console.error('Failed to save telemetry preference:', err);
-        }
-    }, [api]);
-
     if (!open) return null;
 
     return (
@@ -191,18 +177,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({open, onClose}) => 
                         <p className="text sm text-darkgray">
                             Changing the folder restarts the server. Existing recordings are not moved.
                         </p>
-                    </div>
-
-                    {/* Privacy */}
-                    <div className="flex flex-col gap-1 bg-secondary p-2 br-1">
-                        <SubactionHeader text="Privacy" className="text-gray"/>
-                        {loaded && (
-                            <Checkbox
-                                label="Send anonymous usage pings to help improve FreeMoCap"
-                                checked={telemetryEnabled}
-                                onChange={(e) => handleTelemetryToggle(e.target.checked)}
-                            />
-                        )}
                     </div>
 
                     {/* Cameras */}

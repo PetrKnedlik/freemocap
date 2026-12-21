@@ -100,11 +100,5 @@
       "libxrender1",
       "libv4l-0"
     ]
-  },
-
-  "publish": {
-    "provider": "github",
-    "owner": "freemocap",
-    "repo": "freemocap"
   }
 }
