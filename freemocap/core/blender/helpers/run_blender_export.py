@@ -3,6 +3,26 @@ import sys
 import traceback
 
 
+def open_action_editor_below_view() -> None:
+    import bpy
+
+    windows = bpy.data.window_managers[0].windows
+    if not windows:
+        return
+    window = windows[0]
+    screen = window.screen
+    views = [a for a in screen.areas if a.type == "VIEW_3D"]
+    if not views:
+        return
+    main = max(views, key=lambda a: a.width * a.height)
+    before = set(screen.areas[:])
+    with bpy.context.temp_override(window=window, screen=screen, area=main):
+        bpy.ops.screen.area_split(direction="HORIZONTAL", factor=0.5)
+    new = next(a for a in screen.areas if a not in before)
+    new.type = "DOPESHEET_EDITOR"
+    new.spaces.active.mode = "ACTION"
+
+
 def run_blender_export(
     site_packages_path: str,
     recording_path_input: str,
@@ -141,6 +161,7 @@ def run_blender_export(
             for child in obj.children_recursive:
                 bpy.data.objects.remove(child)
             bpy.data.objects.remove(obj)
+    open_action_editor_below_view()
     bpy.ops.wm.save_as_mainfile(filepath=str(blender_file_save_path_input))
 
 
