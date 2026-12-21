@@ -4,6 +4,7 @@ from freemocap.core.tasks.calibration.anipose_calibration.helpers.bundle_adjust 
     drop_near_duplicate_frames,
 )
 
+
 def row(framenum: int, ids: list[int], shift: float = 0.0) -> dict:
     pts = np.array([[10.0 * i, 5.0 * i] for i in ids]) + shift
     return {

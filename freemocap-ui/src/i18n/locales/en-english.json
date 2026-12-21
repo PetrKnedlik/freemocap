@@ -231,6 +231,8 @@
   "failedToFetch": "Failed to fetch",
   "recordings": "Recordings",
   "noRecordingsFound": "No recordings found. Enter a path above to load manually.",
+  "loadMore": "Load more",
+  "loading": "Loading...",
   "noCamerasDetected": "No cameras detected",
   "clickRefreshToScan": "Click refresh to scan for available cameras",
   "waitingForData": "Waiting for data…",

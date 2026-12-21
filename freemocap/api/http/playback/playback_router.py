@@ -503,6 +503,9 @@ def list_recordings(
         default=None,
         description="Override the default recordings directory",
     ),
+    limit: int | None = Query(
+        default=None, ge=1, description="Return only the newest N recordings"
+    ),
 ) -> list[RecordingListEntry]:
     recordings_dir = (
         Path(recording_parent_directory).expanduser().resolve()
@@ -512,10 +515,20 @@ def list_recordings(
     if not recordings_dir.is_dir():
         return []
 
-    entries: list[RecordingListEntry] = []
-    for child in sorted(recordings_dir.iterdir(), reverse=True):  # newest first by name
-        if not child.is_dir():
+    keyed: list[tuple[float, str, Path]] = []
+    for c in recordings_dir.iterdir():
+        try:
+            if c.is_dir():
+                st = c.stat()
+                keyed.append((getattr(st, "st_birthtime", st.st_ctime), c.name, c))
+        except OSError:
             continue
+    children = [c for *_, c in sorted(keyed, reverse=True)]
+
+    entries: list[RecordingListEntry] = []
+    for child in children:
+        if limit is not None and len(entries) >= limit:
+            break
         try:
             video_folder = _find_video_folder(child)
             video_count = sum(

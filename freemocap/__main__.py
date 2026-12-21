@@ -126,6 +126,7 @@ async def main(force_preferred_port: bool = True) -> None:
 
 
 def run_main() -> None:
+    sys.setswitchinterval(0.0005)
     asyncio.run(main())
 
 

@@ -15,13 +15,19 @@ export interface RecordingStatusState {
     recordingsList: RecordingListEntry[];
     recordingsFetchedAt: number | null;
     recordingsIsLoading: boolean;
+    recordingsLimit: number;
+    recordingsHasMore: boolean;
 }
+
+export const RECORDINGS_PAGE_SIZE = 20;
 
 const initialState: RecordingStatusState = {
     byRecordingId: {},
     recordingsList: [],
     recordingsFetchedAt: null,
     recordingsIsLoading: false,
+    recordingsLimit: RECORDINGS_PAGE_SIZE,
+    recordingsHasMore: false,
 };
 
 const emptyEntry = (): PerRecordingStatusState => ({
@@ -64,8 +70,10 @@ export const recordingStatusSlice = createSlice({
                 state.recordingsIsLoading = true;
             })
             .addCase(fetchAllRecordings.fulfilled, (state, action) => {
-                const {recordings, fetchedAt} = action.payload;
+                const {recordings, fetchedAt, limit, hasMore} = action.payload;
                 state.recordingsList = recordings;
+                state.recordingsLimit = limit;
+                state.recordingsHasMore = hasMore;
                 state.recordingsFetchedAt = fetchedAt;
                 state.recordingsIsLoading = false;
                 // Populate per-recording status entries from the batch response
@@ -104,5 +112,11 @@ export const selectRecordingsFetchedAt = (state: RootState) =>
 
 export const selectRecordingsIsLoading = (state: RootState) =>
     state.recordingStatus.recordingsIsLoading;
+
+export const selectRecordingsLimit = (state: RootState) =>
+    state.recordingStatus.recordingsLimit;
+
+export const selectRecordingsHasMore = (state: RootState) =>
+    state.recordingStatus.recordingsHasMore;
 
 export default recordingStatusSlice.reducer;

@@ -76,16 +76,18 @@ export const fetchRecordingStatus = createAsyncThunk<
 );
 
 export const fetchAllRecordings = createAsyncThunk<
-    { recordings: RecordingListEntry[]; fetchedAt: number },
-    { recordingParentDirectory?: string | null } | undefined,
+    { recordings: RecordingListEntry[]; fetchedAt: number; limit: number; hasMore: boolean },
+    { recordingParentDirectory?: string | null; limit?: number } | undefined,
     { state: RootState }
 >(
     'recordingStatus/fetchAll',
-    async (options) => {
+    async (options, {getState}) => {
+        const limit = options?.limit ?? getState().recordingStatus.recordingsLimit;
         const params = new URLSearchParams();
         if (options?.recordingParentDirectory) {
             params.set('recording_parent_directory', options.recordingParentDirectory);
         }
+        params.set('limit', String(limit + 1));
         const qs = params.toString();
         const url = `${serverUrls.endpoints.playbackRecordings}${qs ? `?${qs}` : ''}`;
         const response = await fetch(url);
@@ -93,6 +95,11 @@ export const fetchAllRecordings = createAsyncThunk<
             throw new Error(`Failed to fetch recordings: ${response.status}`);
         }
         const recordings: RecordingListEntry[] = await response.json();
-        return { recordings, fetchedAt: Date.now() };
+        return {
+            recordings: recordings.slice(0, limit),
+            fetchedAt: Date.now(),
+            limit,
+            hasMore: recordings.length > limit,
+        };
     }
 );

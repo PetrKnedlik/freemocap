@@ -28,6 +28,9 @@ import {
   selectRecordingsList,
   selectRecordingsFetchedAt,
   selectRecordingsIsLoading,
+  selectRecordingsLimit,
+  selectRecordingsHasMore,
+  RECORDINGS_PAGE_SIZE,
 } from "@/store/slices/recording-status/recording-status-slice";
 import { serverUrls } from "@/constants/server-urls";
 import ButtonSm from "@/components/ui-components/ButtonSm";
@@ -177,6 +180,8 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
   const recordings = useAppSelector(selectRecordingsList);
   const recordingsFetchedAt = useAppSelector(selectRecordingsFetchedAt);
   const isLoadingList = useAppSelector(selectRecordingsIsLoading);
+  const recordingsLimit = useAppSelector(selectRecordingsLimit);
+  const hasMoreRecordings = useAppSelector(selectRecordingsHasMore);
   const baseDirectory = useAppSelector(selectActiveRecordingBaseDirectory);
 
   const [isLoadingRecording, setIsLoadingRecording] = useState(false);
@@ -209,6 +214,16 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     },
     [dispatch, recordingsFetchedAt],
   );
+
+  const loadMoreRecordings = useCallback(async () => {
+    try {
+      await dispatch(
+        fetchAllRecordings({ limit: recordingsLimit + RECORDINGS_PAGE_SIZE }),
+      ).unwrap();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("failedToFetch"));
+    }
+  }, [dispatch, recordingsLimit, t]);
 
   useEffect(() => {
     if (recordings.length === 0) {
@@ -477,7 +492,7 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         </div>
 
         {/* List */}
-        {isLoadingList ? (
+        {isLoadingList && recordings.length === 0 ? (
           <div className="flex items-center justify-center py-4">
             <span className="icon loader-icon icon-size-20" />
           </div>
@@ -512,6 +527,14 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
               />
             ))}
           </div>
+        )}
+        {hasMoreRecordings && !(isLoadingList && recordings.length === 0) && (
+          <ButtonSm
+            text={isLoadingList ? t("loading") : t("loadMore")}
+            onClick={loadMoreRecordings}
+            disabled={isLoadingList}
+            className="bg-middark border-1 border-mid-black w-full"
+          />
         )}
       </div>
     </div>

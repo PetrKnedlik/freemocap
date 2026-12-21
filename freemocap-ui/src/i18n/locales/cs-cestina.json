@@ -215,6 +215,8 @@
   "failedToFetch": "Nepodařilo se načíst",
   "recordings": "Nahrávky",
   "noRecordingsFound": "Nebyly nalezeny žádné nahrávky. Zadejte cestu výše pro ruční načtení.",
+  "loadMore": "Načíst další",
+  "loading": "Načítání...",
   "noCamerasDetected": "Nebyly detekovány žádné kamery",
   "clickRefreshToScan": "Klikněte na obnovit pro vyhledání kamer",
   "waitingForData": "Čekání na data…",

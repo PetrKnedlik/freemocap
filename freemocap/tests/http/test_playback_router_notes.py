@@ -46,7 +46,12 @@ def test_put_one_field_keeps_the_other(client, tmp_path):
     response = client.put(
         "/playback/notes", json={"recordingFolderPath": folder, "processed": True}
     )
-    assert response.json() == {"label": "axe", "processed": True, "reference_video": "", "blend_name": ""}
+    assert response.json() == {
+        "label": "axe",
+        "processed": True,
+        "reference_video": "",
+        "blend_name": "",
+    }
     assert load_notes(tmp_path).model_dump() == {
         "label": "axe",
         "processed": True,
